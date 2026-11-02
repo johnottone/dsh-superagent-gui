@@ -1,0 +1,17 @@
+{
+  "name": "dsh-superagent-gui",
+  "version": "0.1.0",
+  "description": "A simple local web GUI that runs coding agents on any folder, in an isolated copy, for you to review.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "superagent": "bin/superagent.js"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "node bin/superagent.js",
+    "test": "node --test \"test/*.test.js\""
+  }
+}

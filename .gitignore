@@ -1,0 +1,6 @@
+.pandacode/
+node_modules/
+.superagent-dev/
+coverage/
+*.log
+.DS_Store
