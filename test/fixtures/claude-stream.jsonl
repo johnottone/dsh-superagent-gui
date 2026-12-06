@@ -1,6 +1,0 @@
-{"type":"system","subtype":"hook_started","hook_name":"SessionStart:startup","hook_event":"SessionStart","session_id":"11111111-2222-3333-4444-555555555555"}
-{"type":"system","subtype":"hook_response","hook_name":"SessionStart:startup","hook_event":"SessionStart","output":"","stdout":"","stderr":"","exit_code":0,"outcome":"success","session_id":"11111111-2222-3333-4444-555555555555"}
-{"type":"system","subtype":"init","cwd":"/tmp/fixture","session_id":"11111111-2222-3333-4444-555555555555","tools":["Read","Edit"],"model":"claude-haiku-5-5","permissionMode":"plan"}
-{"type":"assistant","message":{"model":"claude-sonnet-5-5","type":"message","role":"assistant","content":[{"type":"text","text":"OK"}],"stop_reason":null},"session_id":"11111111-2222-3333-4444-555555555555"}
-{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"},"session_id":"11111111-2222-3333-4444-555555555555"}
-{"type":"result","subtype":"success","is_error":false,"duration_ms":3220,"num_turns":1,"result":"OK","stop_reason":"end_turn","session_id":"11111111-2222-3333-4444-555555555555","total_cost_usd":0.0892342}

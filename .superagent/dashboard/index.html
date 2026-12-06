@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Superagent Workflow Dashboard</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">DSH SUPERAGENT</p>
+        <h1>Workflow dashboard</h1>
+      </div>
+      <div class="connection"><span id="connection-dot" class="dot"></span><span id="connection-label" aria-live="polite">Connecting to event stream</span></div>
+    </header>
+    <main>
+      <section class="summary-grid" aria-label="Workflow summary">
+        <article class="summary-card"><span>Active workflows</span><strong id="active-count">0</strong></article>
+        <article class="summary-card"><span>Tasks complete</span><strong id="tasks-complete">0</strong></article>
+        <article class="summary-card"><span>Token usage</span><strong id="tokens-total">0</strong></article>
+        <article class="summary-card"><span>Cost estimate</span><strong id="cost-total">Not configured</strong></article>
+      </section>
+
+      <section class="panel" aria-labelledby="active-title">
+        <div class="section-heading"><div><p class="eyebrow">NOW</p><h2 id="active-title">Active workflows</h2></div></div>
+        <div id="active-workflows" class="workflow-grid"></div>
+        <p id="active-empty" class="empty">No workflows are currently active. Start one from your coding agent.</p>
+      </section>
+
+      <div class="two-column">
+        <section class="panel" aria-labelledby="attention-title">
+          <div class="section-heading"><div><p class="eyebrow">HUMAN INPUT</p><h2 id="attention-title">Approvals</h2></div><span id="approval-count" class="count-pill">0 pending</span></div>
+          <div id="approvals" class="stack"></div>
+          <p id="approvals-empty" class="empty">No approvals are waiting.</p>
+        </section>
+        <section class="panel" aria-labelledby="warnings-title">
+          <div class="section-heading"><div><p class="eyebrow">ATTENTION</p><h2 id="warnings-title">Warnings and errors</h2></div></div>
+          <div id="alerts" class="stack"></div>
+          <p id="alerts-empty" class="empty">No warnings or errors.</p>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="files-title">
+        <div class="section-heading"><div><p class="eyebrow">CHANGES</p><h2 id="files-title">Modified files</h2></div></div>
+        <div id="files" class="file-list"></div>
+        <p id="files-empty" class="empty">No modified files have been reported.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="timeline-title">
+        <div class="section-heading"><div><p class="eyebrow">LIVE EVENT LOG</p><h2 id="timeline-title">Execution timeline</h2></div><span id="event-count" class="count-pill">0 events</span></div>
+        <ol id="timeline" class="timeline"></ol>
+        <p id="timeline-empty" class="empty">Events emitted by workflow agents appear here.</p>
+      </section>
+      <p class="footnote">Workflow execution remains in your coding agent. Approval decisions are written to the event stream; a waiting workflow resumes only after it observes approval. Event data stays in this repository and is ignored by Git.</p>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

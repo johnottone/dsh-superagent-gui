@@ -1,0 +1,8 @@
+---
+description: Use the portable Superagent prompt framework
+alwaysApply: true
+---
+
+Read `AGENTS.md` first. Load behavior from `.superagent/agents/` and `.superagent/workflows/`, and
+follow `.superagent/prompts/shared.md` and `.superagent/prompts/work.md`. Emit events for workflow
+progress. The dashboard server is separately enabled; workflows do not require it.

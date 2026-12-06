@@ -1,0 +1,37 @@
+name: Review and Delivery
+description: Verify a completed change and prepare it for human review
+agent: code-reviewer
+
+steps:
+  - id: inspect-diff
+    objective: Inspect the complete working diff, including untracked files.
+    completion: Intended changes and unrelated changes are distinguished.
+    events: [task_started, task_completed]
+  - id: verify
+    objective: Run checks relevant to changed behavior and check for regressions.
+    completion: Results and any limitations are recorded accurately.
+    events: [task_started, task_completed]
+  - id: prepare-review
+    objective: Summarize changed files, behavior, tests, and remaining risks.
+    completion: Work is ready for a person to accept, revise, or reject.
+    events: [task_started, task_completed]
+  - id: request-approval
+    objective: Emit a human_approval_required event naming the exact delivery action.
+    completion: The dashboard shows an approval request with a unique approval name.
+    events: [task_started, human_approval_required, task_completed]
+  - id: wait-for-approval
+    objective: Wait using the configured await-approval command; proceed only after a grant.
+    completion: Approval is granted; denial or timeout stops delivery.
+    events: [task_started, task_completed]
+  - id: deliver
+    objective: Perform only the explicitly approved commit, push, or merge action.
+    completion: Delivery matches the approval request and the resulting state is reported.
+    events: [task_started, task_completed, workflow_completed]
+
+delivery:
+  require_human_approval: true
+  commit: only_when_explicitly_requested
+  push: only_when_explicitly_requested
+  merge: only_when_explicitly_requested
+  approval_event: human_approval_required
+  wait_command: npm run superagent -- await-approval

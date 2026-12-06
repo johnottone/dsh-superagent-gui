@@ -1,0 +1,3 @@
+Read AGENTS.md and use .superagent/agents/ plus .superagent/workflows/ directly.
+Follow .superagent/prompts/shared.md and .superagent/prompts/work.md.
+Emit workflow lifecycle events. The dashboard server is separately enabled.

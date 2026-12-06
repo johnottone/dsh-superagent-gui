@@ -1,0 +1,25 @@
+name: Security Review
+description: Review an authorized repository scope for exploitable defects
+agent: security-reviewer
+
+inputs:
+  required: [scope]
+  optional: [diff]
+
+steps:
+  - id: scope
+    objective: Identify the authorized files, trust boundaries, and expected behavior.
+    completion: Review scope is bounded to this repository and request.
+    events: [task_started, task_completed]
+  - id: trace
+    objective: Trace untrusted input through relevant security-sensitive code paths.
+    completion: Each candidate finding has a concrete reachable path or is discarded.
+    events: [task_started, task_completed]
+  - id: verify
+    objective: Confirm candidate defects with source and focused safe tests; do not target external systems.
+    completion: Findings are verified or explicitly marked uncertain.
+    events: [task_started, task_completed]
+  - id: report
+    objective: Return actionable findings first with severity, impact, preconditions, and file/line.
+    completion: Report does not include speculative findings or exploit automation.
+    events: [task_started, task_completed, workflow_completed]

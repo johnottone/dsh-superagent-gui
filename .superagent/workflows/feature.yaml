@@ -1,0 +1,27 @@
+name: Feature
+description: Implement a repository feature through the coding agent
+agent: architect
+
+inputs:
+  required: [request]
+  optional: [scope, constraints]
+
+steps:
+  - id: inspect
+    objective: Read repository instructions, architecture, existing APIs, and relevant tests.
+    completion: Affected components, callers, and compatibility constraints are known.
+    events: [task_started, task_completed]
+  - id: design
+    objective: Choose the smallest implementation and identify behavior and failure edge cases.
+    completion: Scope is clear and routine choices are made without unnecessary questions.
+    events: [task_started, task_completed]
+  - id: implement
+    objective: Implement the requested behavior and focused tests.
+    completion: New behavior is integrated with existing call sites and has no placeholder implementation.
+    events: [task_started, task_completed, file_modified]
+  - id: verify
+    objective: Run relevant tests, build/lint checks, and inspect the complete diff.
+    completion: All relevant checks pass or remaining failures are explained with evidence.
+    events: [task_started, task_completed, workflow_completed]
+
+report: .superagent/prompts/report.md

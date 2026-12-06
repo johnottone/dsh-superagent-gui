@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "name": "dsh-superagent",
+  "mode": "prompt-driven",
+  "paths": {
+    "agents": ".superagent/agents",
+    "workflows": ".superagent/workflows",
+    "prompts": ".superagent/prompts",
+    "memory": ".superagent/memory",
+    "knowledge": ".superagent/knowledge",
+    "events": ".superagent/events/events.jsonl",
+    "dashboard": ".superagent/dashboard"
+  },
+  "agents": {
+    "architect": { "definition": ".superagent/agents/architect.md", "model": null },
+    "coder": { "definition": ".superagent/agents/coder.md", "model": null },
+    "bug-fixer": { "definition": ".superagent/agents/bug-fixer.md", "model": null },
+    "code-reviewer": { "definition": ".superagent/agents/code-reviewer.md", "model": null },
+    "security-reviewer": { "definition": ".superagent/agents/security-reviewer.md", "model": null }
+  },
+  "workflows": {
+    "bug-fix": ".superagent/workflows/bug-fix.yaml",
+    "feature": ".superagent/workflows/feature.yaml",
+    "refactor": ".superagent/workflows/refactor.yaml",
+    "security-review": ".superagent/workflows/security-review.yaml",
+    "code-review": ".superagent/workflows/code-review.yaml",
+    "review-delivery": ".superagent/workflows/review-delivery.yaml",
+    "scan-suggestions": ".superagent/workflows/scan-suggestions.yaml",
+    "conflict-resolution": ".superagent/workflows/conflict-resolution.yaml"
+  },
+  "prompts": {
+    "shared": ".superagent/prompts/shared.md",
+    "work": ".superagent/prompts/work.md",
+    "assessment": ".superagent/prompts/assessment.md",
+    "report": ".superagent/prompts/report.md",
+    "template_guide": ".superagent/prompts/template-guide.md"
+  },
+  "memory": {
+    "directory": ".superagent/memory",
+    "policy": "repository-local, factual, verified, no secrets or personal data"
+  },
+  "models": {
+    "default": null,
+    "by_agent": {},
+    "pricing_usd_per_million_tokens": {},
+    "selection": "Use the coding agent's configured model unless the user or repository specifies one."
+  },
+  "dashboard": {
+    "enabled": false,
+    "host": "127.0.0.1",
+    "port": 3082,
+    "refresh_ms": 500,
+    "event_history": 1000
+  },
+  "events": {
+    "enabled": true,
+    "path": ".superagent/events/events.jsonl",
+    "max_record_bytes": 16384,
+    "max_history": 10000
+  },
+  "integrations": {
+    "claude": "CLAUDE.md",
+    "copilot": ".github/copilot-instructions.md",
+    "cursor": [".cursor/rules/superagent.mdc"],
+    "cline": [".clinerules"],
+    "roo": [".roorules", ".roo/rules.md"],
+    "generic": "AGENTS.md"
+  },
+  "git": {
+    "commit": false,
+    "push": false,
+    "branch_prefix": "superagent/",
+    "preserve_uncommitted_changes": true,
+    "commit_only_on_explicit_request": true
+  },
+  "reviews": {
+    "report_findings_first": true,
+    "require_file_and_line": true,
+    "prioritize": ["correctness", "security", "data loss", "reliability", "requirements"],
+    "delivery_requires_human_approval": true
+  },
+  "file_scopes": {
+    "default": "repository",
+    "excluded": [".git", "node_modules", ".venv", "venv", "dist", "build", "target", ".next", ".cache"],
+    "never_modify": [".superagent/events/events.jsonl"]
+  },
+  "knowledge_sources": [
+    ".superagent/knowledge",
+    ".superagent/memory"
+  ]
+}

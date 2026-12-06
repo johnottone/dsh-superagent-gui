@@ -1,0 +1,25 @@
+name: Scan Suggestions
+description: Perform an on-demand scan for explicit agent comments and reported failing checks
+agent: architect
+
+steps:
+  - id: scan-comments
+    objective: Search tracked source for @agent or @superagent comments and read their surrounding code.
+    completion: Each candidate is reported with file/line and classified as actionable or ignored.
+    events: [task_started, task_completed]
+  - id: scan-checks
+    objective: Run only project checks identified in repository instructions or explicitly requested.
+    completion: Actual command and result are recorded; do not infer failures from stale output.
+    events: [task_started, task_completed]
+  - id: assess-candidates
+    objective: Apply prompts/assessment.md in read-only mode and keep accepted scope narrow.
+    completion: Vague, resolved, risky, and decision-dependent candidates are ignored.
+    events: [task_started, task_completed]
+  - id: present
+    objective: Present suggestions for a person to start or dismiss.
+    completion: No discovered suggestion is implemented without direct authorization.
+    events: [task_started, task_completed, workflow_completed]
+
+limitations:
+  - This is an on-demand workflow, not a scheduled watcher.
+  - Never commit, push, poll GitHub, or start a background process.

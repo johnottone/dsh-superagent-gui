@@ -1,0 +1,21 @@
+name: Code Review
+description: Perform a focused code review
+agent: code-reviewer
+
+steps:
+  - id: scope
+    objective: Determine the requested diff or review files and read all applicable instructions.
+    completion: Review is limited to the requested or supplied scope.
+    events: [task_started, task_completed]
+  - id: trace
+    objective: Read relevant implementation and call sites; trace behavior and error paths.
+    completion: Each reported issue is a high-confidence, actionable defect.
+    events: [task_started, task_completed]
+  - id: validate
+    objective: Run targeted checks where they can confirm a finding.
+    completion: Findings distinguish verified behavior from risk or uncertainty.
+    events: [task_started, task_completed]
+  - id: report
+    objective: Report findings first, ordered by severity, with file/line and impact.
+    completion: If no findings exist, state that and list checks actually run.
+    events: [task_started, task_completed, workflow_completed]

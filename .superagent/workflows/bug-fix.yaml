@@ -1,0 +1,31 @@
+name: Bug Fix
+description: Reproduce and fix a reported defect
+agent: bug-fixer
+
+inputs:
+  required: [request]
+  optional: [reproduction, relevant_files]
+
+steps:
+  - id: inspect
+    objective: Read repository instructions, relevant implementation, and tests.
+    completion: Defect location and intended behavior are understood.
+    events: [task_started, task_completed]
+  - id: reproduce
+    objective: Reproduce the defect or establish the smallest reliable proof.
+    completion: Failure is linked to a specific cause; do not invent a reproduction.
+    events: [task_started, task_completed]
+  - id: regression-test
+    objective: Add or update a focused test that fails for the defect.
+    completion: The test covers the actual faulty behavior.
+    events: [task_started, task_completed, file_modified]
+  - id: fix
+    objective: Correct the root cause with the smallest complete change.
+    completion: Relevant callers preserve existing behavior and the regression test passes.
+    events: [task_started, task_completed, file_modified]
+  - id: verify
+    objective: Run focused tests and relevant checks; review the final diff.
+    completion: Results are recorded honestly and unrelated changes are not included.
+    events: [task_started, task_completed, workflow_completed]
+
+report: .superagent/prompts/report.md

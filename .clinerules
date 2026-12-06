@@ -1,0 +1,3 @@
+Read AGENTS.md and use files under .superagent/ as the source of agent behavior.
+Emit workflow lifecycle events as described in .superagent/prompts/work.md. The dashboard server is
+available when explicitly enabled and is not required for workflow execution.

@@ -1,72 +1,128 @@
-# DSH Superagent GUI
+# DSH Superagent
 
-Point it at a folder on your computer, type what you want done, and a coding agent does the work in a separate copy. You review the result and decide whether it goes into your folder. Everything runs in a small web page on your own machine.
+DSH Superagent is a file-driven agent framework for Claude Code, GitHub Copilot Agent Mode, Cursor,
+Cline, Roo Code, and compatible workspace agents. Agent roles, workflows, prompts, knowledge,
+configuration, and memory are Markdown, YAML, and JSON. The coding agent is the orchestrator.
 
-It uses an agent command-line tool you already have: Claude Code, Codex, DSH, Kimi, OpenCode, Gemini, or your own command.
+The workflow framework does not need a server or a separate application process. A live dashboard is
+included for following work; it reads the append-only event stream and runs as a separately launched,
+loopback-only local server.
 
-## Quick start
+## Use in a workspace
 
-You need:
+Copy `.superagent/` and the integration files you use into any repository:
 
-- [Node.js](https://nodejs.org) 22.12 or newer.
-- [Git](https://git-scm.com), even for folders that are not Git projects. The app tells you if it is missing.
-- At least one agent tool, installed and signed in.
+```text
+project-root/
+├── AGENTS.md
+├── CLAUDE.md
+├── .github/copilot-instructions.md
+├── .cursor/rules/superagent.mdc
+├── .clinerules
+├── .roorules
+├── .superagent/
+│   ├── agents/
+│   ├── workflows/
+│   ├── prompts/
+│   ├── knowledge/
+│   ├── memory/
+│   ├── config/
+│   ├── events/
+│   ├── dashboard/
+│   └── runtime/
+└── src/
+```
 
-1. Clone or download this repository.
-2. In its folder, run `node bin/superagent.js`.
-3. Your browser opens. Choose a folder and type a request.
+Ask your coding agent:
 
-On a Mac you can double-click `Superagent.command` instead of step 2. If macOS blocks it because it was downloaded, allow it in System Settings, under Privacy & Security.
+- "Use the Architect agent."
+- "Run the Bug Fix workflow."
+- "Perform a security review."
+- "Run a full code review."
 
-The terminal shows a link that signs you in. Keep it private.
+The agent reads `AGENTS.md`, the relevant `.superagent/agents/*.md` definition, and the requested
+`.superagent/workflows/*.yaml` file. No installation or server is required for agent work.
 
-No install step and no dependencies. Add `--port 4000` to pick a port, `--no-open` to skip opening the browser, or a folder path to add that folder straight away. Your data lives in `~/.dsh-superagent-gui`, or wherever `SUPERAGENT_HOME` points.
+## Follow progress in the dashboard
 
-## What agents can do on your machine
+Requires Node.js 22.12 or newer; there are no npm dependencies. Start the dashboard in its own
+terminal while your coding agent works:
 
-Agents run as you, with your permissions, and each request works in its own private copy of your folder (a Git worktree, or a plain copy if the folder is not a Git project).
+```bash
+npm run superagent -- dashboard --enable
+```
 
-**Careful** depends on the agent tool:
+The command starts the local server, opens the dashboard in your browser, and prints its URL. Keep
+the terminal running while you follow progress. Use `--no-open` to print the URL without opening a
+browser, or `--port 0` to choose an available port. The server binds to `127.0.0.1`; workflow
+execution does not depend on it.
 
-- **Claude Code:** edits only in the private copy. It can also run your check and setup commands if they are plain commands (no pipes or `&&`), and no other commands. Its own permission system enforces this. It can still read any file your account can, so review the changes before you merge or open a pull request.
-- **Codex:** can run commands, but its operating-system sandbox limits writes to the private copy and blocks the network.
-- **Kimi, Gemini, OpenCode, DSH and custom commands:** these can't be restricted. They can run any command as you, even under Careful.
+The dashboard shows active workflow/task progress, the active agent, changed files, warnings, errors,
+human approval requests, token usage, configured cost estimates, and an event timeline. Approval
+buttons append a decision to the stream. A workflow waiting for approval can observe it with:
 
-**Full** lets Claude Code, Kimi, Gemini, OpenCode, DSH and custom commands run any command as you. That includes installing packages, using the network, and reading or deleting anything your account can. Codex stays in its sandbox under Full, with the network turned on.
+```bash
+npm run superagent -- await-approval --workflow-id <id> --approval <name>
+```
 
-Careful guards against mistakes, not against a hostile project. Check and setup commands run project code in your shell, without any sandbox, and the agent can edit that code. Use this only on projects you trust.
+Dashboard startup is disabled by default in `.superagent/config/config.yaml`. `--enable` enables it
+for that invocation; setting `dashboard.enabled` to `true` enables normal dashboard startup. The
+dashboard and event log contain repository activity and remain local. The JSONL event file is ignored
+by Git; do not put secrets or personal data in event messages.
 
-Superagent itself turns off hooks and filters from a project's `.git` config when it runs Git. Your files change only when you press Merge or Apply, though a Git project gets a temporary branch and worktree entry in its `.git` folder while a request is open (removed on Merge or Discard; a pull request keeps its branch). The agent starts from your last commit, so it doesn't see uncommitted changes, and the app tells you when you have some. and Apply on a folder that is not a Git project writes a backup first.
+## Workflow events
 
-## Good to know
+Named workflows emit JSON Lines into `.superagent/events/events.jsonl`. For example:
 
-- Files that Git ignores, such as `.env`, are not in the private copy of a Git project. To bring one in, set the setup command to `cp "$SUPERAGENT_PROJECT/.env" .`
-- Changes inside a Git submodule are not delivered automatically. The app warns you, and they stay in the private copy for you to keep with Open folder.
-- A separate Git repository inside your Git project is not in the private copy, so the agent won't see it. The app notes which ones.
+```bash
+npm run superagent -- emit workflow_started --workflow-id bug-fix-2026-12-06 --agent bug-fixer --message "Fixing the reported regression"
+npm run superagent -- emit task_started --workflow-id bug-fix-2026-12-06 --task-id reproduce --agent bug-fixer
+npm run superagent -- emit task_completed --workflow-id bug-fix-2026-12-06 --task-id reproduce
+npm run superagent -- emit workflow_completed --workflow-id bug-fix-2026-12-06
+```
 
-## Which agents were tested live
+Emit task start/completion events for every workflow step, and report changed files, warnings, errors,
+approval requests, and actual token usage when available. Model prices can be configured under
+`models.pricing_usd_per_million_tokens`; without provider usage or configured prices, the dashboard
+shows cost as unavailable instead of inventing an estimate.
 
-Checked with real runs on macOS on 2026-11-01. Agents marked "not confirmed" are wired up from their `--help`, so they may work, but no full run has succeeded here.
+## Integrations
 
-| Agent | Real run | Can be restricted |
-| --- | --- | --- |
-| Claude Code | Full request to merge | Yes: its permissions limit edits to the private copy |
-| Codex | Full request to apply | Yes: its OS sandbox limits writes and blocks the network |
-| Kimi Code | Short prompt and resume only | No |
-| DSH | Not confirmed: out of quota | No |
-| OpenCode | Not confirmed: server error, then a hang | No |
-| Gemini CLI | Not confirmed: sign-in failed | No |
+| Coding agent | Workspace instructions |
+| --- | --- |
+| Claude Code | `CLAUDE.md` |
+| GitHub Copilot Agent Mode | `.github/copilot-instructions.md` |
+| Cursor | `.cursor/rules/superagent.mdc` |
+| Cline | `.clinerules` |
+| Roo Code | `.roorules` and `.roo/rules.md` |
+| Generic workspace agents | `AGENTS.md` |
 
-## Where this comes from
+## Structure and configuration
 
-This is a port of the research prototype [DSH Superagent](https://github.com/deepseek-ai/dsh-superagent-prototype), under its MIT license. It is **not an official DeepSeek product** and is not affiliated with or endorsed by DeepSeek.
+- `.superagent/agents/`: Architect, Coder, Bug Fixer, Code Reviewer, Security Reviewer.
+- `.superagent/workflows/`: bug fix, feature, refactor, security review, code review, review/delivery,
+  suggestions scan, and conflict resolution.
+- `.superagent/prompts/`: shared work, assessment, and report contracts.
+- `.superagent/prompts/template-guide.md`: literal prompt interpolation rules and supported section syntax.
+- `.superagent/config/config.yaml`: valid JSON syntax (also valid YAML 1.2) so it can be read with
+  Node's built-in JSON parser and no YAML dependency.
+- `.superagent/events/`: append-only structured event stream (created on first event).
+- `.superagent/dashboard/`: vanilla HTML, CSS, and JavaScript live dashboard.
+- `.superagent/runtime/`: dependency-free event, dashboard, approval, and validation commands.
 
-Left out on purpose: Feishu, bot accounts, GitHub polling, GitHub review-thread following, long-lived background sessions, the cordis plugin packaging, and the prompt history screen.
+The configuration covers agents, workflows, prompts, memory, models and pricing, dashboard, event
+storage, integrations, Git delivery, reviews, file scopes, and knowledge sources.
 
-## Supported platforms
+## Validation and development
 
-macOS and Linux are tested at most. Windows is untested.
+```bash
+npm test
+npm run superagent -- validate
+```
 
-## Development
+The suite uses Node's built-in test runner and tests event validation/persistence, configured cost
+estimates, dashboard assets, live SSE updates, approval handling, local-origin protections, and
+workflow/configuration completeness. No runtime dependencies or build tools are installed.
 
-`npm test` runs the test suite with Node's built-in test runner. License: MIT, see [LICENSE](LICENSE).
+See `docs/architecture.md`, `docs/migration-checklist.md`, and `docs/file-inventory.md`. License: MIT,
+see [LICENSE](LICENSE).

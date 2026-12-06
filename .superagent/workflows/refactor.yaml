@@ -1,0 +1,25 @@
+name: Refactor
+description: Restructure implementation while preserving observable behavior
+agent: architect
+
+inputs:
+  required: [request]
+  optional: [scope, compatibility_constraints]
+
+steps:
+  - id: inspect
+    objective: Read project instructions, public interfaces, relevant implementation, and tests.
+    completion: Existing behavior and callers relevant to the request are identified.
+    events: [task_started, task_completed]
+  - id: characterize
+    objective: Add or identify tests that describe behavior to preserve.
+    completion: Refactor boundaries and compatibility risks are explicit.
+    events: [task_started, task_completed]
+  - id: refactor
+    objective: Make the requested structural changes without unrelated behavior changes.
+    completion: Call sites and public interfaces remain consistent or intentional changes are tested.
+    events: [task_started, file_modified, task_completed]
+  - id: verify
+    objective: Run focused and relevant repository checks and inspect the complete diff.
+    completion: Tests pass or remaining failures are accurately reported.
+    events: [task_started, task_completed, workflow_completed]
