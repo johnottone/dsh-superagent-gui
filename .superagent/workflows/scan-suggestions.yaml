@@ -2,6 +2,12 @@ name: Scan Suggestions
 description: Perform an on-demand scan for explicit agent comments and reported failing checks
 agent: architect
 
+execution:
+  orchestrator: host-llm
+  runtime_cli: python3 .superagent/runtime/cli.py
+  start_dashboard_before_every_named_agent_or_workflow_invocation: python3 .superagent/runtime/cli.py start
+  note: The host LLM performs this on demand; the CLI does not execute the scan.
+
 steps:
   - id: scan-comments
     objective: Search tracked source for @agent or @superagent comments and read their surrounding code.
@@ -22,4 +28,5 @@ steps:
 
 limitations:
   - This is an on-demand workflow, not a scheduled watcher.
-  - Never commit, push, poll GitHub, or start a background process.
+  - Never commit, push, poll GitHub, or start a watcher, scheduled job, background scan, or other background process.
+  - The dashboard service started by the named-workflow startup contract is the sole background-process exception.

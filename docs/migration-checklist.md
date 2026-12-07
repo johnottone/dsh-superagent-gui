@@ -1,40 +1,27 @@
-# Refactor Completion Checklist
+# Refactor and operating-contract checklist
 
-The checklist tracks the explicit migration tasks. Completion is contingent on the actual files and
-validation evidence, not on documentation status alone.
+This checklist describes the current design and its documented limits. Workflow definitions and
+host instructions express intended behavior; they do not prove that a host agent has performed it.
 
-- [x] **Task 1 - Analyze existing architecture:** reviewed the original tree, entrypoints, execution
-  paths, state, prompts, agent adapters, UI, and dependencies; see `architecture.md` and
-  `file-inventory.md`.
-- [x] **Task 2 - Classify legacy components:** every original tracked path is listed with KEEP, REMOVE,
-  REPLACE, or CONVERT disposition in `file-inventory.md`.
-- [x] **Task 3 - Remove GUI dependencies:** removed the ticket-management workbench; the required
-  progress dashboard is isolated under `.superagent/dashboard/` and runs separately from workflows.
-- [x] **Task 4 - Remove server dependencies:** removed the old API/application server; the dashboard
-  has a separate loopback-only server which starts only by explicit command/configuration.
-- [x] **Task 5 - Extract agents:** Architect, Coder, Bug Fixer, Code Reviewer, and Security Reviewer
-  are Markdown files discoverable from configuration.
-- [x] **Task 6 - Extract workflows:** bug fix, feature, refactor, security review, code review,
-  review/delivery, suggestions scan, and conflict resolution are file-defined YAML workflows.
-- [x] **Task 7 - Extract prompts:** shared work, execution, assessment, and report instructions are
-  files under `.superagent/prompts/`.
-- [x] **Task 8 - Implement configuration:** `config.yaml` covers agents, workflows, prompts, memory,
-  models and pricing, dashboard, integrations, Git, reviews, file scopes, and knowledge sources.
-- [x] **Task 9 - Implement events:** validated JSONL events cover workflow/task/agent lifecycle,
-  changes, warnings/errors, approvals, and token usage.
-- [x] **Task 10 - Implement required dashboard:** vanilla HTML/CSS/JavaScript displays progress,
-  active agent, files, warnings/errors, approval controls, usage/cost, and an SSE-updated timeline.
-- [x] **Task 11 - Claude Code:** `CLAUDE.md` routes requests to the file-defined agents/workflows.
-- [x] **Task 12 - GitHub Copilot:** `.github/copilot-instructions.md` routes requests and events.
-- [x] **Task 13 - Cursor:** `.cursor/rules/superagent.mdc` provides workspace instructions.
-- [x] **Task 14 - Cline:** `.clinerules` provides workspace instructions.
-- [x] **Task 15 - Roo Code:** `.roorules` and `.roo/rules.md` provide workspace instructions.
-- [x] **Task 16 - Validate complete refactor:** complete test suite, CLI validator, JavaScript syntax
-  checks, and live dashboard/event/approval smoke checks before marking complete.
+- [x] Define agent roles, prompts, knowledge, and eight workflows as workspace files.
+- [x] Establish the active host LLM as the workflow orchestrator; the runtime does not execute
+  workflow definitions or coding-agent work.
+- [x] Provide a Python standard-library CLI for validation, event logging, approval waits, and the
+  dashboard.
+- [x] Enable dashboard startup by default and require idempotent startup before every named agent
+  and workflow invocation,
+  failure reporting, and foreground manual fallback.
+- [x] Document append-only events and approval denial/timeout handling.
+- [x] Provide workspace instructions for GitHub Copilot, Claude Code, Cursor, Cline, Roo Code, and
+  generic compatible agents.
+- [x] Document all eight workflows with sample requests, configuration, lifecycle commands, host
+  requirements, and Codespaces/GitHub reachability and privacy limitations.
+- [x] Clarify that Scan Suggestions is on-demand; dashboard startup is its sole allowed background
+  process and does not authorize watchers or background scans.
 
 ## Architecture boundary
 
-Agent execution intentionally remains in the host coding agent, not in this Node.js runtime. Event
-and dashboard helpers do not spawn agents or modify project source. Token cost is estimated only from
-explicit provider-reported cost or user-configured per-model token prices; when neither is available,
-the dashboard says that cost is not configured.
+The host LLM uses its own tools to carry out workflow steps. The CLI does not spawn coding agents,
+modify project source, schedule or poll tasks, guarantee event completeness, enforce approvals on
+the host, or deliver changes. Shell access and persistent-process support may be unavailable, and
+host instructions may not be followed. Document actual host limitations and verification results.

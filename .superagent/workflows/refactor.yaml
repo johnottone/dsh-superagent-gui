@@ -2,6 +2,12 @@ name: Refactor
 description: Restructure implementation while preserving observable behavior
 agent: architect
 
+execution:
+  orchestrator: host-llm
+  runtime_cli: python3 .superagent/runtime/cli.py
+  start_dashboard_before_every_named_agent_or_workflow_invocation: python3 .superagent/runtime/cli.py start
+  note: The host LLM performs these steps; the CLI only supports logging, approvals, and the dashboard.
+
 inputs:
   required: [request]
   optional: [scope, compatibility_constraints]

@@ -2,6 +2,12 @@ name: Review and Delivery
 description: Verify a completed change and prepare it for human review
 agent: code-reviewer
 
+execution:
+  orchestrator: host-llm
+  runtime_cli: python3 .superagent/runtime/cli.py
+  start_dashboard_before_every_named_agent_or_workflow_invocation: python3 .superagent/runtime/cli.py start
+  note: The host LLM performs these steps; the CLI only supports logging, approvals, and the dashboard.
+
 steps:
   - id: inspect-diff
     objective: Inspect the complete working diff, including untracked files.
@@ -34,4 +40,4 @@ delivery:
   push: only_when_explicitly_requested
   merge: only_when_explicitly_requested
   approval_event: human_approval_required
-  wait_command: npm run superagent -- await-approval
+  wait_command: python3 .superagent/runtime/cli.py await-approval

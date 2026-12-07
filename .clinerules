@@ -1,3 +1,12 @@
-Read AGENTS.md and use files under .superagent/ as the source of agent behavior.
-Emit workflow lifecycle events as described in .superagent/prompts/work.md. The dashboard server is
-available when explicitly enabled and is not required for workflow execution.
+Read AGENTS.md. The host LLM orchestrates workflows from .superagent/; the CLI does not execute
+them. Before every named agent invocation and every named workflow invocation, run
+`python3 .superagent/runtime/cli.py start`. It idempotently starts or reuses the dashboard at
+127.0.0.1:3082, restarting it if needed.
+If startup fails or process persistence is unsupported, report the failure and offer
+`python3 .superagent/runtime/cli.py dashboard --no-open` as a manual foreground fallback; leave
+that terminal open. Log events with `python3 .superagent/runtime/cli.py emit ...`. Never continue a
+gated action after approval denial or timeout. Host capabilities vary, so report limitations.
+GitHub web cannot access localhost. Codespaces forwarded HTTPS URLs are rejected by localhost
+Host/origin rules. For desktop loopback access, use `gh codespace ports forward 3082:3082` (CLI
+order: `<remote-port>:<local-port>`) and open `http://127.0.0.1:3082`; forwarding is not guaranteed
+and must remain private.

@@ -1,68 +1,73 @@
 # Architecture
 
 ```text
-Claude Code / Copilot / Cursor / Cline / Roo / compatible workspace agent
+GitHub Copilot / Claude Code / Cursor / Cline / Roo / compatible workspace agent
                                |
-               AGENTS.md and tool integration files
+               AGENTS.md and host integration files
                                |
                                v
   .superagent/agents + workflows + prompts + knowledge + memory + config
                                |
-                LLM orchestrates repository tools
-                               |
-              edits, tests, reviews, human decisions
-                               |
-            required workflow events (JSON Lines)
-                               |
-              .superagent/events/events.jsonl
-                               |
-           optional-to-start local dashboard observer
-                127.0.0.1, vanilla web assets, SSE
+                    host LLM orchestrates work
+                      /                 \
+            workspace tools          Python stdlib CLI
+          edits, tests, reports      validate / events /
+                                      approvals / dashboard
+                                             |
+                           append-only .superagent/events/events.jsonl
+                                             |
+                         local dashboard on 127.0.0.1:3082
 ```
 
-The directory structure, agent roles, workflow sequencing, prompts, knowledge, and memory are
-consumable directly by coding agents. The optional Node.js helpers do not execute coding-agent
-workflows. They append and validate events, wait for dashboard decisions, and serve the dashboard
-when explicitly started. No HTTP service is required for repository edits, tests, or reviews.
+Workflow files describe behavior and steps for the host LLM; no script executes them. The Python
+standard-library CLI is a helper for configuration validation, event append/reading, waiting for
+approval decisions, and hosting the dashboard. It does not invoke an agent, edit source, run tests,
+schedule work, or perform delivery.
 
-## Modes
+## Dashboard startup and limitations
 
-### Workspace agent folder
+Dashboard startup is enabled by default. Before every named agent invocation and every named
+workflow invocation, the host instructions require:
 
-Copy `.superagent/` into a project and add whichever root/tool-specific instruction files the editor
-reads. No install or server is needed for agent work. The dashboard can be started separately when a
-live view is wanted.
+```bash
+python3 .superagent/runtime/cli.py start
+```
 
-### Repository extension
+This idempotently starts or reuses the configured dashboard, restarting it if needed, and returns.
+If startup fails or local process persistence is unavailable, the host must report the problem and
+offer the foreground fallback:
 
-Commit `.superagent/` and integration instructions to the target repository. Copilot reads
-`.github/copilot-instructions.md`; Claude Code reads `CLAUDE.md`; Cursor, Cline, and Roo use their
-respective rules files; generic agents use `AGENTS.md`.
+```bash
+python3 .superagent/runtime/cli.py dashboard --no-open
+```
+
+Keep the foreground process running. The server binds to loopback; a GitHub web page cannot reach a
+developer's localhost. Codespaces forwarded HTTPS URLs are rejected by the dashboard's localhost
+Host/origin rules. For desktop loopback access, use `gh codespace ports forward 3082:3082` (GitHub
+CLI syntax is `<remote-port>:<local-port>`) and open `http://127.0.0.1:3082` on the desktop.
+Forwarding must be configured by the user, is not guaranteed, and should remain private. Hosts may prohibit shell commands,
+persistent processes, or port forwarding; they may also fail to follow instructions. There is no
+guarantee that a requested workflow runs, every event is recorded, or the dashboard stays available.
+
+## Workspaces and installation
+
+Copy `.superagent/` and the relevant host integration file(s) into the workspace root. Configuration
+validation expects all files listed under `integrations` in `config.yaml`; copy all listed files or
+edit that setting to match. Python 3.9 or newer and shell access are needed for runtime helpers;
+package installation is not required. Generic agents can use `AGENTS.md`; host-specific setup and
+example requests for all eight workflows are in the root `guide.md`.
 
 ## Events and approval
 
-Events have a unique ID, ISO timestamp, event type, workflow ID, and type-specific metadata. The
-runtime validates records before appending them. The dashboard returns a bounded event history and
-streams new events with Server-Sent Events. Approval decisions are appended back to the same log;
-`await-approval` lets a workflow process wait for that explicit decision.
-
-## Migration
-
-1. Convert agent capabilities and shared prompt behavior to Markdown.
-2. Convert orchestration stages and their completion conditions to YAML workflows.
-3. Replace GUI-owned ticket state with an append-only event stream and memory guidance.
-4. Remove the old coding-agent process manager, workdir engine, server API, GUI, and launcher.
-5. Add a required progress dashboard, independently launchable and isolated from agent execution.
-6. Add validation/tests for configuration, workflow references, event handling, and dashboard paths.
+The host emits events with
+`python3 .superagent/runtime/cli.py emit <event> --workflow-id <id> ...`. The JSONL stream is
+append-only. A gated workflow emits `human_approval_required`, then blocks using
+`python3 .superagent/runtime/cli.py await-approval --workflow-id <id> --approval <name>`. Denial
+returns status 2; timeout or a missing request is an error. The host must not perform the gated
+action without a grant. The dashboard records the human decision but does not perform that action.
 
 ## Removed components
 
-The file-by-file KEEP/REMOVE/REPLACE/CONVERT disposition for all original tracked files is in
-`file-inventory.md`. In summary, the former `src/` runtime, standalone `public/` workbench, launcher,
-and their engine/server tests were removed. The dashboard now exists under `.superagent/dashboard/`;
-event and dashboard support lives under `.superagent/runtime/`.
-
-## Retained components
-
-`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `.cursor/`, `.clinerules`, `.roorules`,
-`.roo/`, `.superagent/`, `docs/`, `LICENSE`, `README.md`, `DESIGN.md`, and `package.json`.
+The file-by-file disposition for the former application tree is in `file-inventory.md`. The former
+agent runner, process manager, workbench, and application API are absent. Browser-side JavaScript
+remains in the local dashboard because it renders the interface.

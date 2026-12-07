@@ -3,6 +3,15 @@ description: Use the portable Superagent prompt framework
 alwaysApply: true
 ---
 
-Read `AGENTS.md` first. Load behavior from `.superagent/agents/` and `.superagent/workflows/`, and
-follow `.superagent/prompts/shared.md` and `.superagent/prompts/work.md`. Emit events for workflow
-progress. The dashboard server is separately enabled; workflows do not require it.
+Read `AGENTS.md` first. The host LLM orchestrates behavior from `.superagent/agents/`,
+`.superagent/workflows/`, and `.superagent/prompts/`; the CLI is not a workflow engine. Before
+every named agent invocation and every named workflow invocation, run
+`python3 .superagent/runtime/cli.py start`. It idempotently starts or reuses the dashboard,
+including restarting it if needed. If it fails or process persistence is unsupported,
+report that and offer the manual foreground fallback
+`python3 .superagent/runtime/cli.py dashboard --no-open`; keep its terminal open. Emit progress
+using `python3 .superagent/runtime/cli.py emit ...`. Never continue a gated action after approval
+denial or timeout. Host capabilities vary; report limitations. GitHub web cannot access localhost.
+Codespaces forwarded HTTPS URLs are rejected by localhost Host/origin rules. For desktop loopback
+access, use `gh codespace ports forward 3082:3082` (CLI order: `<remote-port>:<local-port>`) and
+open `http://127.0.0.1:3082`; forwarding is not guaranteed and must remain private.

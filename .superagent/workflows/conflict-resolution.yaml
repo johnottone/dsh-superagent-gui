@@ -2,6 +2,12 @@ name: Conflict Resolution
 description: Resolve a merge conflict while preserving both sides' intent
 agent: architect
 
+execution:
+  orchestrator: host-llm
+  runtime_cli: python3 .superagent/runtime/cli.py
+  start_dashboard_before_every_named_agent_or_workflow_invocation: python3 .superagent/runtime/cli.py start
+  note: The host LLM performs these steps; the CLI only supports logging, approvals, and the dashboard.
+
 steps:
   - id: inspect-conflicts
     objective: Read conflict markers, both sides, repository instructions, and surrounding code.

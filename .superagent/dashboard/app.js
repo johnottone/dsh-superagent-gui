@@ -121,8 +121,9 @@ function drawWorkflows() {
 function drawApprovals() {
   const pending = new Map();
   for (const event of events) {
-    if (event.event === 'human_approval_required') pending.set(event.approval, event);
-    if (event.event === 'human_approval_granted' || event.event === 'human_approval_denied') pending.delete(event.approval);
+    const key = JSON.stringify([event.workflow_id, event.approval]);
+    if (event.event === 'human_approval_required') pending.set(key, event);
+    if (event.event === 'human_approval_granted' || event.event === 'human_approval_denied') pending.delete(key);
   }
   elements['approvals'].replaceChildren();
   elements['approval-count'].textContent = `${pending.size} pending`;

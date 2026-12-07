@@ -46,7 +46,7 @@
     "selection": "Use the coding agent's configured model unless the user or repository specifies one."
   },
   "dashboard": {
-    "enabled": false,
+    "enabled": true,
     "host": "127.0.0.1",
     "port": 3082,
     "refresh_ms": 500,
@@ -81,7 +81,7 @@
   },
   "file_scopes": {
     "default": "repository",
-    "excluded": [".git", "node_modules", ".venv", "venv", "dist", "build", "target", ".next", ".cache"],
+    "excluded": [".git", ".venv", "venv", "dist", "build", "target", ".next", ".cache"],
     "never_modify": [".superagent/events/events.jsonl"]
   },
   "knowledge_sources": [

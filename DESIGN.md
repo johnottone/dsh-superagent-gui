@@ -2,34 +2,49 @@
 
 ## Operating model
 
-The active coding agent is the workflow orchestrator. Root integration instructions lead to
-`.superagent/agents/`, `.superagent/workflows/`, `.superagent/prompts/`, `.superagent/knowledge/`,
-`.superagent/memory/`, and `.superagent/config/config.yaml`. Normal agent work uses the open workspace
-and does not require the dashboard server or a separate application process.
+The active host LLM orchestrates repository work by reading `AGENTS.md`, host-specific instructions,
+`.superagent/agents/`, `.superagent/workflows/`, `.superagent/prompts/`, knowledge, memory, and
+configuration. Workflow YAML records instructions and completion expectations; it is not executable
+by the runtime. The host chooses and runs tools, edits files, verifies results, and reports what it
+actually did. The framework cannot guarantee that a host follows every instruction or completes
+every step.
 
-The required dashboard is a local observer. The event CLI appends structured JSONL records; the
-loopback-only dashboard server streams those records to a vanilla browser client and accepts explicit
-approval decisions. Starting this server is an independent action, never a workflow prerequisite.
+Before every named agent invocation and every named workflow invocation, host instructions run
+`python3 .superagent/runtime/cli.py start`. This idempotently starts or reuses the configured
+loopback dashboard (default `127.0.0.1:3082`), restarting it if it stopped between invocations, and
+returns. If this fails or the host does not support
+persistent local processes, report the failure and offer the foreground fallback
+`python3 .superagent/runtime/cli.py dashboard --no-open`. The CLI also validates configuration,
+appends structured events, waits for approvals, and serves the dashboard; it does not run agents or
+workflow steps.
 
-## Execution and safety
+## Events and approval
 
-- No installed npm package or build step is required.
-- Optional runtime helpers use Node.js built-ins only.
-- Event records are validated, append-only, and stored at `.superagent/events/events.jsonl`; Git
-  ignores that generated file.
-- Dashboard binds only to `127.0.0.1`, restricts request hosts and origins, serves three known assets,
-  and only accepts a bounded approval JSON body.
-- The dashboard is not an agent runner, code editor, scheduler, or Git delivery service.
+Lifecycle events are an append-only JSONL stream in `.superagent/events/events.jsonl`. The host
+should call `python3 .superagent/runtime/cli.py emit ...` around workflow/task steps and for
+applicable changes, warnings, errors, approvals, and actual token usage. For gated delivery, the
+host emits a uniquely named `human_approval_required` request and calls
+`python3 .superagent/runtime/cli.py await-approval --workflow-id <id> --approval <name>`. This
+blocks until a matching dashboard decision or timeout. Denial exits with status 2; timeout or a
+missing request is an error. Never proceed with a gated action after denial or timeout.
+
+The dashboard is a local observer and approval surface. It streams event updates and accepts
+approval decisions, but does not execute the approved action. The service binds to loopback. GitHub
+web cannot access a developer's localhost. Codespaces forwarded HTTPS URLs are rejected by the
+dashboard's localhost Host/origin rules. For desktop loopback access, use
+`gh codespace ports forward 3082:3082` (GitHub CLI syntax: `<remote-port>:<local-port>`) and open
+`http://127.0.0.1:3082` on the desktop. Keep forwarding private. The host may not permit shell
+commands, persistent processes, or port forwarding; in those cases report the limitation.
+
+## Safety and scope
+
+- The dashboard startup service is the only background process permitted by Scan Suggestions; that
+  workflow still does not start watchers, polling, schedules, or background scans.
 - The coding agent's own sandbox and permissions determine actual filesystem/tool boundaries. This
-  framework does not claim to isolate a coding agent process.
+  framework does not isolate a host agent.
 - No commit, push, merge, or destructive cleanup occurs without explicit human authorization.
+- Approval is not enforced by an automation engine. The host must wait for the CLI result and stop
+  after denial or timeout.
 
-## Migration from the desktop application
-
-Agent definitions and prompt composition were converted to reusable Markdown. Ticket lifecycle and
-source-discovery intent were converted to agent-executable workflow definitions. Persistent ticket
-state was replaced with an append-only progress event stream. The former HTTP API and workbench GUI
-were removed; the new dashboard is intentionally read-only except for approval decisions.
-
-See `docs/file-inventory.md` for the file-by-file disposition, and
-`docs/migration-checklist.md` for acceptance criteria and verification.
+See `guide.md` for setup, all eight workflows, example requests and configuration, and host
+limitations. See `docs/file-inventory.md` for the file disposition.

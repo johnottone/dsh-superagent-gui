@@ -1,128 +1,114 @@
 # DSH Superagent
 
-DSH Superagent is a file-driven agent framework for Claude Code, GitHub Copilot Agent Mode, Cursor,
-Cline, Roo Code, and compatible workspace agents. Agent roles, workflows, prompts, knowledge,
-configuration, and memory are Markdown, YAML, and JSON. The coding agent is the orchestrator.
+DSH Superagent is a portable, file-driven workflow guide for GitHub Copilot, Claude Code, Cursor,
+Cline, Roo Code, VS Code, and other compatible workspace agents. A host language model reads the
+agent roles, prompts, knowledge, and workflow definitions and performs the work with its own tools.
+The Python standard-library CLI supports configuration validation, event logging, approval waits,
+and the local progress dashboard. It does **not** execute workflows or start coding agents.
 
-The workflow framework does not need a server or a separate application process. A live dashboard is
-included for following work; it reads the append-only event stream and runs as a separately launched,
-loopback-only local server.
+## Install in any workspace
 
-## Use in a workspace
+Copy `.superagent/`, `AGENTS.md`, and the integration files configured under `integrations` in
+`.superagent/config/config.yaml` into any local workspace. Validation requires `AGENTS.md` and each
+configured integration file to exist. If you install only some integrations, update the
+`integrations` setting to match the files you copied. The runtime requires Python 3.9 or newer and
+a host that can run shell commands and, for automatic dashboard startup, keep a local process
+running. No package installation is required.
 
-Copy `.superagent/` and the integration files you use into any repository:
+Typical integrations:
 
-```text
-project-root/
-├── AGENTS.md
-├── CLAUDE.md
-├── .github/copilot-instructions.md
-├── .cursor/rules/superagent.mdc
-├── .clinerules
-├── .roorules
-├── .superagent/
-│   ├── agents/
-│   ├── workflows/
-│   ├── prompts/
-│   ├── knowledge/
-│   ├── memory/
-│   ├── config/
-│   ├── events/
-│   ├── dashboard/
-│   └── runtime/
-└── src/
-```
-
-Ask your coding agent:
-
-- "Use the Architect agent."
-- "Run the Bug Fix workflow."
-- "Perform a security review."
-- "Run a full code review."
-
-The agent reads `AGENTS.md`, the relevant `.superagent/agents/*.md` definition, and the requested
-`.superagent/workflows/*.yaml` file. No installation or server is required for agent work.
-
-## Follow progress in the dashboard
-
-Requires Node.js 22.12 or newer; there are no npm dependencies. Start the dashboard in its own
-terminal while your coding agent works:
-
-```bash
-npm run superagent -- dashboard --enable
-```
-
-The command starts the local server, opens the dashboard in your browser, and prints its URL. Keep
-the terminal running while you follow progress. Use `--no-open` to print the URL without opening a
-browser, or `--port 0` to choose an available port. The server binds to `127.0.0.1`; workflow
-execution does not depend on it.
-
-The dashboard shows active workflow/task progress, the active agent, changed files, warnings, errors,
-human approval requests, token usage, configured cost estimates, and an event timeline. Approval
-buttons append a decision to the stream. A workflow waiting for approval can observe it with:
-
-```bash
-npm run superagent -- await-approval --workflow-id <id> --approval <name>
-```
-
-Dashboard startup is disabled by default in `.superagent/config/config.yaml`. `--enable` enables it
-for that invocation; setting `dashboard.enabled` to `true` enables normal dashboard startup. The
-dashboard and event log contain repository activity and remain local. The JSONL event file is ignored
-by Git; do not put secrets or personal data in event messages.
-
-## Workflow events
-
-Named workflows emit JSON Lines into `.superagent/events/events.jsonl`. For example:
-
-```bash
-npm run superagent -- emit workflow_started --workflow-id bug-fix-2026-12-06 --agent bug-fixer --message "Fixing the reported regression"
-npm run superagent -- emit task_started --workflow-id bug-fix-2026-12-06 --task-id reproduce --agent bug-fixer
-npm run superagent -- emit task_completed --workflow-id bug-fix-2026-12-06 --task-id reproduce
-npm run superagent -- emit workflow_completed --workflow-id bug-fix-2026-12-06
-```
-
-Emit task start/completion events for every workflow step, and report changed files, warnings, errors,
-approval requests, and actual token usage when available. Model prices can be configured under
-`models.pricing_usd_per_million_tokens`; without provider usage or configured prices, the dashboard
-shows cost as unavailable instead of inventing an estimate.
-
-## Integrations
-
-| Coding agent | Workspace instructions |
+| Host | Instruction file |
 | --- | --- |
+| GitHub Copilot in VS Code | `.github/copilot-instructions.md` |
 | Claude Code | `CLAUDE.md` |
-| GitHub Copilot Agent Mode | `.github/copilot-instructions.md` |
 | Cursor | `.cursor/rules/superagent.mdc` |
 | Cline | `.clinerules` |
 | Roo Code | `.roorules` and `.roo/rules.md` |
-| Generic workspace agents | `AGENTS.md` |
+| Other workspace agents | `AGENTS.md` or the host's equivalent |
 
-## Structure and configuration
+Ask the active host agent to perform a named workflow, for example:
 
-- `.superagent/agents/`: Architect, Coder, Bug Fixer, Code Reviewer, Security Reviewer.
-- `.superagent/workflows/`: bug fix, feature, refactor, security review, code review, review/delivery,
-  suggestions scan, and conflict resolution.
-- `.superagent/prompts/`: shared work, assessment, and report contracts.
-- `.superagent/prompts/template-guide.md`: literal prompt interpolation rules and supported section syntax.
-- `.superagent/config/config.yaml`: valid JSON syntax (also valid YAML 1.2) so it can be read with
-  Node's built-in JSON parser and no YAML dependency.
-- `.superagent/events/`: append-only structured event stream (created on first event).
-- `.superagent/dashboard/`: vanilla HTML, CSS, and JavaScript live dashboard.
-- `.superagent/runtime/`: dependency-free event, dashboard, approval, and validation commands.
+- “Use the Architect agent to plan the API change.”
+- “Run the Bug Fix workflow for the incorrect date calculation.”
+- “Perform a full code review of my current changes.”
+- “Run Scan Suggestions and report candidates only.”
 
-The configuration covers agents, workflows, prompts, memory, models and pricing, dashboard, event
-storage, integrations, Git delivery, reviews, file scopes, and knowledge sources.
+See the detailed [workflow guide](guide.md) for all eight workflows, example configuration,
+lifecycle events, approvals, and host setup—including GitHub Copilot and Codespaces.
 
-## Validation and development
+## Automatic dashboard startup
+
+Dashboard startup is enabled by default in `.superagent/config/config.yaml`. Before every named
+agent or workflow invocation, the host instructions require the agent to run:
 
 ```bash
-npm test
-npm run superagent -- validate
+python3 .superagent/runtime/cli.py start
 ```
 
-The suite uses Node's built-in test runner and tests event validation/persistence, configured cost
-estimates, dashboard assets, live SSE updates, approval handling, local-origin protections, and
-workflow/configuration completeness. No runtime dependencies or build tools are installed.
+The command idempotently starts or reuses the dashboard at `http://127.0.0.1:3082`, restarting it
+if it stopped since an earlier invocation; it returns and does not run the requested workflow. If
+startup fails or the host cannot keep a local process running, the agent
+must report the failure before continuing and offer this manual foreground fallback:
 
-See `docs/architecture.md`, `docs/migration-checklist.md`, and `docs/file-inventory.md`. License: MIT,
-see [LICENSE](LICENSE).
+```bash
+python3 .superagent/runtime/cli.py dashboard --no-open
+```
+
+Leave that terminal running. This server binds to loopback only. A GitHub web page cannot reach a
+developer's `localhost`. Codespaces forwarded HTTPS URLs are rejected by the dashboard's localhost
+Host/origin rules. For a desktop browser, use `gh codespace ports forward 3082:3082` (GitHub CLI
+syntax is `<remote-port>:<local-port>`) and open `http://127.0.0.1:3082` on the desktop. Forwarding
+is not guaranteed; keep it bound to loopback and private, and do not share the forwarded HTTPS URL.
+Dashboard events include repository activity: do not put secrets or personal data in event messages.
+
+The host may lack shell access, process support, or permission to keep a local service alive, and
+may not follow workspace instructions exactly. In those cases the dashboard may not start and event
+logging may be incomplete. This project cannot guarantee that an agent follows the workflow,
+creates all expected events, waits for approvals, or performs any requested action.
+
+## Events and approval
+
+Named workflows are performed by the host LLM, not by an automation engine. The model should log
+workflow/task progress with the standard-library CLI, for example:
+
+```bash
+python3 .superagent/runtime/cli.py emit workflow_started \
+  --workflow-id bug-fix-2026-12-06 --agent bug-fixer \
+  --message "Fixing the reported regression"
+python3 .superagent/runtime/cli.py emit task_started \
+  --workflow-id bug-fix-2026-12-06 --task-id reproduce --agent bug-fixer
+python3 .superagent/runtime/cli.py emit task_completed \
+  --workflow-id bug-fix-2026-12-06 --task-id reproduce
+python3 .superagent/runtime/cli.py emit workflow_completed \
+  --workflow-id bug-fix-2026-12-06
+```
+
+Log each workflow step, changed files, warnings, errors, and actual token usage when available.
+`await-approval` blocks until a matching human decision arrives. A denial exits with status 2; timeout
+or a missing approval request is an error. Never perform the gated action after denial or timeout.
+See the [guide](guide.md#lifecycle-and-approval-commands) for command examples.
+
+The JSON event log at `.superagent/events/events.jsonl` is append-only and ignored by Git. The
+dashboard and log stay local unless a user deliberately forwards or shares them. Avoid sensitive
+event content.
+
+## Repository layout
+
+- `.superagent/agents/`: five reusable role definitions.
+- `.superagent/workflows/`: eight host-orchestrated workflow specifications.
+- `.superagent/prompts/`: shared work, assessment, template, and report instructions.
+- `.superagent/knowledge/` and `.superagent/memory/`: reusable repository context.
+- `.superagent/config/config.yaml`: JSON-formatted configuration (also valid YAML 1.2).
+- `.superagent/runtime/`: Python standard-library CLI, event handling, and dashboard server.
+- `.superagent/dashboard/`: browser dashboard assets; `app.js` runs in the browser.
+- `guide.md`: installation, workflow requests, configuration, commands, and lifecycle guide.
+
+The dashboard visualizes the event stream and accepts explicit approval decisions; it is not an
+agent runner, workflow scheduler, code editor, or Git delivery service.
+
+## Validation
+
+```bash
+python3 .superagent/runtime/cli.py validate
+python3 -m unittest discover -s test -p 'test_*.py'
+```

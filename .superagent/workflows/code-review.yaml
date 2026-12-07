@@ -2,6 +2,12 @@ name: Code Review
 description: Perform a focused code review
 agent: code-reviewer
 
+execution:
+  orchestrator: host-llm
+  runtime_cli: python3 .superagent/runtime/cli.py
+  start_dashboard_before_every_named_agent_or_workflow_invocation: python3 .superagent/runtime/cli.py start
+  note: The host LLM performs these steps; the CLI only supports logging, approvals, and the dashboard.
+
 steps:
   - id: scope
     objective: Determine the requested diff or review files and read all applicable instructions.

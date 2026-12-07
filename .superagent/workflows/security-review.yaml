@@ -2,6 +2,12 @@ name: Security Review
 description: Review an authorized repository scope for exploitable defects
 agent: security-reviewer
 
+execution:
+  orchestrator: host-llm
+  runtime_cli: python3 .superagent/runtime/cli.py
+  start_dashboard_before_every_named_agent_or_workflow_invocation: python3 .superagent/runtime/cli.py start
+  note: The host LLM performs these steps; the CLI only supports logging, approvals, and the dashboard.
+
 inputs:
   required: [scope]
   optional: [diff]
