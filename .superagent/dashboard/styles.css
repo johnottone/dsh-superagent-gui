@@ -102,6 +102,13 @@ button:hover { border-color: var(--accent); }
 button:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent), transparent 55%); outline-offset: 2px; }
 button.approve { border-color: var(--good); color: var(--good); }
 button.deny { border-color: var(--bad); color: var(--bad); }
+label { display: block; margin: .65rem 0 .3rem; }
+input, select, textarea { max-width: 100%; padding: .5rem; border: 1px solid var(--border); border-radius: .4rem; background: var(--bg); color: var(--text); font: inherit; }
+textarea { display: block; width: 100%; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+#plan-fields { border: 0; padding: 0; margin: 0 0 .75rem; min-width: 0; }
+#plan-fields .notice input { display: block; width: 100%; margin-top: .25rem; }
+.plan-history-entry { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+button:disabled { opacity: .5; cursor: default; }
 .file-list { display: flex; flex-wrap: wrap; gap: .45rem; }
 .file-chip { padding: .3rem .55rem; border: 1px solid var(--border); border-radius: .35rem; color: var(--accent); font: .78rem/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
 .timeline { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }

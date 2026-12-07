@@ -20,7 +20,7 @@ MAX_RECORD_BYTES = 16384
 STRING_FIELDS = {"workflow_id": 128, "task_id": 128, "agent": 128,
                  "message": 4000, "file": 1024, "approval": 1024,
                  "status": 1024, "model": 256}
-NUMBER_FIELDS = {"tokens_input", "tokens_output", "duration_ms"}
+NUMBER_FIELDS = {"tokens_input", "tokens_output", "duration_ms", "plan_revision"}
 
 
 def load_config(root):
@@ -55,6 +55,8 @@ def create_event(event_type, fields=None, max_bytes=MAX_RECORD_BYTES):
             value = fields[key]
             if type(value) is not int or value < 0 or value > 9007199254740991:
                 raise ValueError(f"{key} must be a non-negative integer.")
+            if key == "plan_revision" and value == 0:
+                raise ValueError("plan_revision must be positive.")
             event[key] = value
     if "cost_usd" in fields:
         value = fields["cost_usd"]
@@ -94,14 +96,15 @@ def event_path(root, relative, create_parent=False):
     if not isinstance(relative, str) or not relative or Path(relative).is_absolute():
         raise ValueError("Configured event path must be a non-empty repository-relative path.")
     file = root / relative
-    if not file.resolve().is_relative_to(root) or file.resolve() == root:
-        raise ValueError("Configured event path must stay inside the repository.")
+    package = root / ".superagent"
+    if not package.is_dir() or package.is_symlink() or not file.resolve().is_relative_to(package.resolve()) or file.resolve() == package.resolve():
+        raise ValueError("Configured event path must stay inside .superagent.")
     if create_parent:
         file.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     if not file.parent.exists():
         return None
-    if not file.parent.resolve().is_relative_to(root):
-        raise ValueError("Event directory resolves outside the repository.")
+    if not file.parent.resolve().is_relative_to(package.resolve()):
+        raise ValueError("Event directory resolves outside .superagent.")
     try:
         info = file.lstat()
     except FileNotFoundError:

@@ -1,50 +1,73 @@
 # Portable workspace framework requirements
 
-This document records the intended operating model for DSH Superagent.
+This document records the intended operating model for DSH Superagent. The only copied package is
+`.superagent/`; its `.superagent/AGENTS.md` is the generic entry point. The framework repository's
+root `AGENTS.md` is maintainer guidance only and must not be required or copied into a target.
+Manual folder copy and the optional safe `install` helper are supported; installation refuses to
+replace a target `.superagent/`.
 
-## Workspace installation
+## Entry and workflow contract
 
-The framework must be installable as a `.superagent/` folder in any local project opened by a
-compatible coding agent. Agent roles, workflow descriptions, prompts, knowledge, and configuration
-are workspace files. Include `AGENTS.md` and the instruction files recognized by the host. A host
-LLM reads these files and orchestrates work using its own tools.
+- The initial user prompt must explicitly say: `Read .superagent/AGENTS.md and use Superagent to
+  [task].` A bare task prompt is not a reliable package entry point.
+- Read the target workspace's rules; they remain authoritative.
+- Start the Python helper/dashboard before preparing the plan.
+- Until acceptance, permit read-only inspection only; do not run tests/builds or commands that may
+  write target paths, caches, or generated files.
+- Present a full editable plan—strategy, tasks with unique safe IDs/descriptions, affected paths and
+  purposes, expected results, and checks—and wait for the user to approve that exact revision before
+  proceeding, including read-only workflows.
+- Plan edits or scope changes invalidate prior approval. Rejection or timeout blocks further work.
+- Re-check current plan revision and approval before each target edit/batch; pause and obtain
+  approval again if changed. This is cooperative, not atomic enforcement.
+- If authenticated dashboard review is unavailable, show the exact plan in chat and wait for an
+  explicit decision. Do not fake or claim a dashboard decision.
+- Keep startup/session state and progress logs internal under `.superagent/`; put default reports
+  in `.superagent/reports/`. Other file paths need to be planned and approved.
+- Use the exact ID of each planned task as the lifecycle event's `task_id`. Include the current
+  approved revision on task-started, task-completed, and workflow-completed events; stale-revision
+  events do not count.
+- Dashboard editing uses labeled fields; raw JSON is needed only for CLI plan input.
+- Describe only verified results. Never promise universal agent compliance or claim 100% without
+  verifiable success.
 
-Supported integrations include GitHub Copilot in VS Code, Claude Code, Cursor, Cline, Roo Code, and
-other agents that can read workspace instructions. Python 3.9 or newer and shell-command support
-are required for runtime helpers. Dashboard startup additionally needs permission to keep a local
-process running. No package installation is required.
+## Helper and access
 
-The default configuration expects every path listed under `integrations` to be installed. Copy all
-listed host-instruction files, or update the `integrations` object to match the files present in the
-workspace.
+The helper uses Python 3.9+ and the standard library. The runtime does not execute workflow files,
+launch agents, or force approval behavior. Local dashboard use depends on shell, process, and browser
+permissions. The listener is loopback-only. Native Windows dashboard/plan storage is unsupported:
+startup fails closed with `Secure plan storage unavailable`. Recommend VS Code Remote WSL with
+Python and shell access, or chat-only plan review if the host can reliably wait for an explicit
+user decision.
 
-## Runtime and dashboard contract
+For Codespaces browser access, derive the exact forwarded HTTPS hostname from
+`CODESPACE_NAME` and `GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN` when available, or set
+`dashboard.codespaces_host`; keep the port private and require per-instance authentication. All API
+reads and writes require an authenticated session and exact origin. Tokens
+remain in memory and must not be written to URLs, events, or service logs. Host tools may capture
+stdout in transcripts; treat it as sensitive and do not promise it is absent from chat logs.
+Do not deliberately repeat/share tokens in chat; use a private foreground terminal when output is
+not private. Pass background tokens only through
+stdin for one-time terminal display; fail explicitly if authenticated reuse is unavailable. Startup
+creates private current-user-owned `.superagent/state/` (mode `0700` where supported) and writes no
+credentials. Reuse requires the prior token via `start --token-stdin`; use `start --port N` on
+collision and `start --token-stdin --port N` for authenticated reuse there. If lost, stop and
+restart. If startup, authentication, process persistence, or forwarding is unavailable, explain
+the limitation and fall back to chat approval; if the host cannot wait for an explicit decision,
+remain blocked.
 
-The Python standard-library CLI at `.superagent/runtime/cli.py` supports validation, event logging,
-approval waits, and the dashboard. It does not execute workflow files, launch a coding agent, edit
-project source, or schedule tasks.
-
-Before every named agent invocation and every named workflow invocation, instructions require
-`python3 .superagent/runtime/cli.py start`. This idempotently starts or reuses the dashboard on
-`127.0.0.1:3082`, restarting it if needed, and returns. If startup fails or a host cannot persist a
-service, report the failure
-and offer the foreground fallback `python3 .superagent/runtime/cli.py dashboard --no-open`.
-Lifecycle events use `python3 .superagent/runtime/cli.py emit ...`. Approval waits block; the host
-must stop after denial or timeout.
-
-The host may lack shell, process, or port-forwarding support and may not follow instructions. Do not
-promise automatic execution or complete event capture. GitHub web cannot reach a developer's
-localhost. Codespaces forwarded HTTPS URLs are rejected by localhost Host/origin rules. For desktop
-loopback access, use `gh codespace ports forward 3082:3082` (GitHub CLI syntax:
-`<remote-port>:<local-port>`) and browse to `http://127.0.0.1:3082`; forwarding is not guaranteed
-and must remain private.
+The CLI plan interface is `plan publish`, `plan show`, and `plan await`; see `.superagent/guide.md`
+for exact syntax, revision handling, and exit statuses. Do not invent unsupported commands.
 
 ## Workflow behavior
 
-Keep all eight workflows host-orchestrated and explicitly request-driven. The Scan Suggestions
-workflow is on-demand and read-only; dashboard startup is the only background-process exception,
-not permission for watchers, polling, or background scans. Any delivery action requires explicit
-human approval, and denial or timeout always blocks it.
+Keep all eight workflows host-orchestrated and user-requested. Scan Suggestions is on-demand and
+read-only. Every workflow starts with the plan review/approval gate, whether it later changes files
+or not. Separate sensitive actions (commit, push, merge, destructive cleanup) require their own
+explicit authorization.
 
-See `guide.md` for detailed installation, workflow requests, configuration, lifecycle and
-approval commands, and environment limitations.
+## Scope of this framework change
+
+The generic entry, guide, prompts, roles, knowledge, and workflow definitions live under
+`.superagent/`. Framework development documentation may live at the repository root or under
+`docs/`, but is not part of the target installation. Do not add or require host-specific adapters.

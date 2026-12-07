@@ -5,10 +5,23 @@ agent: code-reviewer
 execution:
   orchestrator: host-llm
   runtime_cli: python3 .superagent/runtime/cli.py
-  start_dashboard_before_every_named_agent_or_workflow_invocation: python3 .superagent/runtime/cli.py start
-  note: The host LLM performs these steps; the CLI only supports logging, approvals, and the dashboard.
+  startup_before_planning: python3 .superagent/runtime/cli.py start
+  plan_review: required_before_proceeding_including_read_only_work
+  plan_fields: [strategy, tasks_with_unique_safe_id_and_description, files_with_purposes, expected_results, checks]
+  plan_minimums: at_least_one_task_expected_result_and_check; files_may_be_empty
+  plan_revision: any_edit_or_scope_change_requires_approval_of_the_new_revision
+  before_acceptance: read_only_inspection_only_no_tests_builds_formatters_package_managers_or_generators_that_may_write_target_paths
+  task_event_ids: task_id_must_match_the_corresponding_plan_task_id
+  lifecycle_revision: include_current_approved_plan_revision_on_task_started_task_completed_and_workflow_completed_events
+  revalidation: check_current_approved_revision_before_each_target_edit_or_batch; pause_and_reapprove_if_changed; cooperative_not_atomic
+  fallback: present_the_exact_plan_in_chat_if_authenticated_dashboard_is_unavailable
+  denial_or_timeout: blocks_proceeding
+  note: Plan acceptance authorizes only the described workflow, not commit, push, merge, or other separately sensitive action.
 
 steps:
+  - id: plan-review
+    objective: Start the helper, perform read-only scope inspection as needed, publish the complete plan, and wait for explicit acceptance of its exact revision.
+    completion: The user approved this revision; rejection, timeout, or unavailable approval blocks the review.
   - id: inspect-diff
     objective: Inspect the complete working diff, including untracked files.
     completion: Intended changes and unrelated changes are distinguished.
@@ -21,23 +34,17 @@ steps:
     objective: Summarize changed files, behavior, tests, and remaining risks.
     completion: Work is ready for a person to accept, revise, or reject.
     events: [task_started, task_completed]
-  - id: request-approval
-    objective: Emit a human_approval_required event naming the exact delivery action.
-    completion: The dashboard shows an approval request with a unique approval name.
-    events: [task_started, human_approval_required, task_completed]
-  - id: wait-for-approval
-    objective: Wait using the configured await-approval command; proceed only after a grant.
-    completion: Approval is granted; denial or timeout stops delivery.
-    events: [task_started, task_completed]
+  - id: request-delivery-authorization
+    objective: If delivery is requested, request separate explicit authorization for the exact commit, push, or merge action.
+    completion: No separately sensitive action occurs without its own explicit authorization.
+    events: [human_approval_required]
   - id: deliver
-    objective: Perform only the explicitly approved commit, push, or merge action.
-    completion: Delivery matches the approval request and the resulting state is reported.
+    objective: Perform only the explicitly authorized delivery action.
+    completion: Delivery matches the authorization and resulting state is reported.
     events: [task_started, task_completed, workflow_completed]
 
 delivery:
-  require_human_approval: true
+  require_separate_human_authorization: true
   commit: only_when_explicitly_requested
   push: only_when_explicitly_requested
   merge: only_when_explicitly_requested
-  approval_event: human_approval_required
-  wait_command: python3 .superagent/runtime/cli.py await-approval

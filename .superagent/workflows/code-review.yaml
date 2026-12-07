@@ -5,10 +5,23 @@ agent: code-reviewer
 execution:
   orchestrator: host-llm
   runtime_cli: python3 .superagent/runtime/cli.py
-  start_dashboard_before_every_named_agent_or_workflow_invocation: python3 .superagent/runtime/cli.py start
-  note: The host LLM performs these steps; the CLI only supports logging, approvals, and the dashboard.
+  startup_before_planning: python3 .superagent/runtime/cli.py start
+  plan_review: required_before_proceeding_including_read_only_work
+  plan_fields: [strategy, tasks_with_unique_safe_id_and_description, files_with_purposes, expected_results, checks]
+  plan_minimums: at_least_one_task_expected_result_and_check; files_may_be_empty
+  plan_revision: any_edit_or_scope_change_requires_approval_of_the_new_revision
+  before_acceptance: read_only_inspection_only_no_tests_builds_formatters_package_managers_or_generators_that_may_write_target_paths
+  task_event_ids: task_id_must_match_the_corresponding_plan_task_id
+  lifecycle_revision: include_current_approved_plan_revision_on_task_started_task_completed_and_workflow_completed_events
+  revalidation: check_current_approved_revision_before_each_target_edit_or_batch; pause_and_reapprove_if_changed; cooperative_not_atomic
+  fallback: present_the_exact_plan_in_chat_if_authenticated_dashboard_is_unavailable
+  denial_or_timeout: blocks_proceeding
+  note: The host performs these steps; the CLI supports internal session state, plans, progress, and dashboard review.
 
 steps:
+  - id: plan-review
+    objective: Start the helper, perform read-only scope inspection as needed, publish the complete plan, and wait for explicit acceptance of its exact revision.
+    completion: The user approved this revision; rejection, timeout, or unavailable approval blocks the review.
   - id: scope
     objective: Determine the requested diff or review files and read all applicable instructions.
     completion: Review is limited to the requested or supplied scope.
@@ -22,6 +35,6 @@ steps:
     completion: Findings distinguish verified behavior from risk or uncertainty.
     events: [task_started, task_completed]
   - id: report
-    objective: Report findings first, ordered by severity, with file/line and impact.
+    objective: Report findings first, ordered by severity, with file/line and impact; default report path is inside .superagent/reports/.
     completion: If no findings exist, state that and list checks actually run.
     events: [task_started, task_completed, workflow_completed]

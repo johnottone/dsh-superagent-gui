@@ -1,50 +1,62 @@
 # DSH Superagent design
 
+## Packaging and entry point
+
+`.superagent/` is the complete copyable package. Its `.superagent/AGENTS.md` is the generic entry
+point; the initial host prompt must explicitly direct the agent to read it. The framework
+repository's root `AGENTS.md` is for maintainers only and is neither copied nor required in a target
+workspace. The optional installer copies only `.superagent/` and refuses an existing destination
+folder; manual folder copy is supported too.
+
 ## Operating model
 
-The active host LLM orchestrates repository work by reading `AGENTS.md`, host-specific instructions,
-`.superagent/agents/`, `.superagent/workflows/`, `.superagent/prompts/`, knowledge, memory, and
-configuration. Workflow YAML records instructions and completion expectations; it is not executable
-by the runtime. The host chooses and runs tools, edits files, verifies results, and reports what it
-actually did. The framework cannot guarantee that a host follows every instruction or completes
-every step.
+The active host LLM reads target workspace rules, then the relevant roles, workflows, prompts, and
+knowledge. Workflow files describe steps; the host performs them using its own tools. The Python
+standard-library helper provides internal session state, plan revision/approval, progress, and the
+dashboard. It does not execute workflow steps or force an agent to comply.
 
-Before every named agent invocation and every named workflow invocation, host instructions run
-`python3 .superagent/runtime/cli.py start`. This idempotently starts or reuses the configured
-loopback dashboard (default `127.0.0.1:3082`), restarting it if it stopped between invocations, and
-returns. If this fails or the host does not support
-persistent local processes, report the failure and offer the foreground fallback
-`python3 .superagent/runtime/cli.py dashboard --no-open`. The CLI also validates configuration,
-appends structured events, waits for approvals, and serves the dashboard; it does not run agents or
-workflow steps.
+Start the dashboard before planning. Read-only inspection may define exact scope, but do not run
+tests, builds, formatters, package managers, generators, or commands that may write target paths
+before acceptance. The user must review/edit and explicitly approve the exact plan revision before
+proceeding, including read-only workflows. The plan describes strategy, tasks as unique safe ID and
+description pairs, expected results, checks, and affected paths with purpose. Lifecycle `task_id`s
+match plan IDs. Task-started, task-completed, and workflow-completed events use the current approved
+plan revision; earlier-revision events are ignored. A revision edit invalidates earlier approval;
+scope changes require a new accepted plan. Rejection and timeout block proceeding. Re-check the
+current revision and approval before each target edit or batch and pause if either changes. This
+check is cooperative, not atomic.
 
-## Events and approval
+When dashboard review is unavailable, present the exact plan in chat and wait for an explicit
+decision. A chat decision must not be represented as a dashboard decision. Session startup and
+progress logs stay internal under `.superagent/`; default reports go in `.superagent/reports/`.
+Writing elsewhere requires approval in the plan.
 
-Lifecycle events are an append-only JSONL stream in `.superagent/events/events.jsonl`. The host
-should call `python3 .superagent/runtime/cli.py emit ...` around workflow/task steps and for
-applicable changes, warnings, errors, approvals, and actual token usage. For gated delivery, the
-host emits a uniquely named `human_approval_required` request and calls
-`python3 .superagent/runtime/cli.py await-approval --workflow-id <id> --approval <name>`. This
-blocks until a matching dashboard decision or timeout. Denial exits with status 2; timeout or a
-missing request is an error. Never proceed with a gated action after denial or timeout.
+## Dashboard and environment
 
-The dashboard is a local observer and approval surface. It streams event updates and accepts
-approval decisions, but does not execute the approved action. The service binds to loopback. GitHub
-web cannot access a developer's localhost. Codespaces forwarded HTTPS URLs are rejected by the
-dashboard's localhost Host/origin rules. For desktop loopback access, use
-`gh codespace ports forward 3082:3082` (GitHub CLI syntax: `<remote-port>:<local-port>`) and open
-`http://127.0.0.1:3082` on the desktop. Keep forwarding private. The host may not permit shell
-commands, persistent processes, or port forwarding; in those cases report the limitation.
+Python 3.9+ and shell access are required for helper features; no additional package runtime is
+required. Local macOS and Linux use depends on Python installation, host shell/process permissions,
+and browser support. The listener remains bound to `127.0.0.1`. Native Windows dashboard/plan
+storage is unsupported: descriptor-relative storage is unavailable and startup fails closed with
+`Secure plan storage unavailable`. Recommend VS Code Remote WSL with Python and shell access, or
+chat-only plan review if the host can reliably wait for explicit approval.
 
-## Safety and scope
+Codespaces browser access requires an exact forwarded HTTPS hostname, private port forwarding, and
+per-instance authentication. The host is derived from `CODESPACE_NAME` and
+`GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN` when available, or configured as
+`dashboard.codespaces_host`. API reads and writes require an authenticated session and exact
+origin. Tokens exist only in memory and must not be written to URLs, events, or service logs.
+Startup prints the URL and one-time token to stdout/the terminal; host tools may capture it in
+transcripts, so treat captured output as sensitive and do not promise it is absent from chat logs.
+Do not deliberately repeat/share the token in chat; if tool output is not private, run the
+foreground dashboard in a private terminal. Startup creates current-user-owned private state under
+`.superagent/state/` (mode `0700` where supported), and stores no credentials. A background child
+receives its token over stdin; an existing server is identified/reused only when its previous token
+is supplied through `start --token-stdin`. Use `start --port N` on collision and
+`start --token-stdin --port N` to reuse there. If that token is lost, stop the service and restart it. If startup,
+forwarding, or authentication fails, report it and fall back to chat for plan review.
 
-- The dashboard startup service is the only background process permitted by Scan Suggestions; that
-  workflow still does not start watchers, polling, schedules, or background scans.
-- The coding agent's own sandbox and permissions determine actual filesystem/tool boundaries. This
-  framework does not isolate a host agent.
-- No commit, push, merge, or destructive cleanup occurs without explicit human authorization.
-- Approval is not enforced by an automation engine. The host must wait for the CLI result and stop
-  after denial or timeout.
+The dashboard is a review/progress surface, not an executor or sandbox. Host capabilities and
+instruction-following vary; universal compliance, automatic startup, and completion cannot be
+promised. Report 100% success only when every requested result is verifiable.
 
-See `guide.md` for setup, all eight workflows, example requests and configuration, and host
-limitations. See `docs/file-inventory.md` for the file disposition.
+See `.superagent/guide.md` for the plan CLI, examples for all eight workflows, and limitations.

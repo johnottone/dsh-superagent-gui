@@ -1,73 +1,71 @@
 # Architecture
 
 ```text
-GitHub Copilot / Claude Code / Cursor / Cline / Roo / compatible workspace agent
-                               |
-               AGENTS.md and host integration files
-                               |
-                               v
-  .superagent/agents + workflows + prompts + knowledge + memory + config
-                               |
-                    host LLM orchestrates work
-                      /                 \
-            workspace tools          Python stdlib CLI
-          edits, tests, reports      validate / events /
-                                      approvals / dashboard
-                                             |
-                           append-only .superagent/events/events.jsonl
-                                             |
-                         local dashboard on 127.0.0.1:3082
+Target workspace root
+└── .superagent/
+    ├── AGENTS.md              generic entry point
+    ├── guide.md               copyable user guide
+    ├── agents/                reusable host-LLM roles
+    ├── workflows/             eight host-orchestrated workflows
+    ├── prompts/               shared contract and report formats
+    ├── knowledge/             reusable context
+    ├── config/
+    ├── runtime/               Python standard-library helper
+    └── dashboard/             browser interface
 ```
 
-Workflow files describe behavior and steps for the host LLM; no script executes them. The Python
-standard-library CLI is a helper for configuration validation, event append/reading, waiting for
-approval decisions, and hosting the dashboard. It does not invoke an agent, edit source, run tests,
-schedule work, or perform delivery.
+`.superagent/` is the complete copyable package. A user must explicitly prompt the host to read
+`.superagent/AGENTS.md`; a bare task prompt is not a reliable entry. The framework repository's root
+`AGENTS.md` is maintainer guidance only and is neither copied nor required.
+
+The host LLM—not an execution engine—performs workflow steps. The Python helper provides internal
+session state, revisioned plans, progress, and the dashboard. It does not execute workflow steps,
+edit project source, or force host compliance.
+
+## Plan and work boundaries
+
+Start the dashboard before planning. Read-only inspection may identify the exact plan scope, but no
+task work proceeds until the user accepts the exact plan revision, including read-only review. Do
+not run tests, builds, formatters, package managers, generators, or any command that may write
+target paths before acceptance; caches and generated files count as writes.
+
+The plan records a strategy, ordered tasks (`id` plus `description`), affected file paths and
+purposes, expected results, and checks. Task IDs are unique safe IDs and must match lifecycle-event
+`task_id`s. Task-started, task-completed, and workflow-completed events include the current approved
+plan revision; earlier-revision events are ignored. Editing or changing scope invalidates prior
+acceptance. Rejection or timeout blocks execution. When dashboard review is unavailable, show the
+full plan in chat and wait; do not simulate a dashboard decision. Dashboard editing uses labeled
+fields; raw JSON is only for CLI plan input. Re-check the current revision and approval before each
+target edit/batch, pausing and seeking approval if it changes. This is cooperative, not atomic.
+Each plan must include at least one task, expected result, and check; its file list can be empty.
+
+Startup/session state and progress logs stay internal under `.superagent/`; default reports go in
+`.superagent/reports/`. All other file writes must be in the approved plan.
 
 ## Dashboard startup and limitations
 
-Dashboard startup is enabled by default. Before every named agent invocation and every named
-workflow invocation, the host instructions require:
+The helper uses Python 3.9+ and the standard library. Local macOS and Linux dashboard access
+depends on Python installation, shell/process permission, and browser support. The listener binds
+only to `127.0.0.1`. Native Windows dashboard/plan storage is unsupported: secure
+descriptor-relative plan storage is unavailable and startup fails closed with
+`Secure plan storage unavailable`. Recommend VS Code Remote WSL with Python and shell access, or
+chat-only plan review if the host can reliably wait for explicit approval.
 
-```bash
-python3 .superagent/runtime/cli.py start
-```
+Codespaces browser access requires an exact `dashboard.codespaces_host` forwarded HTTPS hostname
+(for example `myspace-3082.app.github.dev`), private port forwarding, and per-instance
+authentication. When available, derive the host from `CODESPACE_NAME` and
+`GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN`; otherwise configure the exact
+`dashboard.codespaces_host`. API reads and writes require an
+authenticated session and exact origin. Startup prints the URL and one-time token to stdout/the
+terminal; host tools may capture output in transcripts, so treat it as sensitive and do not promise
+it is absent from chat logs. Do not deliberately repeat/share tokens in chat or write them to URLs,
+events, or service logs. If tool output is not private, use a private foreground terminal. Startup creates private
+current-user-owned `.superagent/state/` (mode `0700` where supported) and stores no credentials. A
+background child receives its token over stdin. Reuse requires the prior token via
+`start --token-stdin`; use `start --port N` on collision and `start --token-stdin --port N` to
+reuse there. If lost, stop the service and restart. If startup, forwarding, or authentication
+fails, report it and fall back to chat for plan review.
 
-This idempotently starts or reuses the configured dashboard, restarting it if needed, and returns.
-If startup fails or local process persistence is unavailable, the host must report the problem and
-offer the foreground fallback:
-
-```bash
-python3 .superagent/runtime/cli.py dashboard --no-open
-```
-
-Keep the foreground process running. The server binds to loopback; a GitHub web page cannot reach a
-developer's localhost. Codespaces forwarded HTTPS URLs are rejected by the dashboard's localhost
-Host/origin rules. For desktop loopback access, use `gh codespace ports forward 3082:3082` (GitHub
-CLI syntax is `<remote-port>:<local-port>`) and open `http://127.0.0.1:3082` on the desktop.
-Forwarding must be configured by the user, is not guaranteed, and should remain private. Hosts may prohibit shell commands,
-persistent processes, or port forwarding; they may also fail to follow instructions. There is no
-guarantee that a requested workflow runs, every event is recorded, or the dashboard stays available.
-
-## Workspaces and installation
-
-Copy `.superagent/` and the relevant host integration file(s) into the workspace root. Configuration
-validation expects all files listed under `integrations` in `config.yaml`; copy all listed files or
-edit that setting to match. Python 3.9 or newer and shell access are needed for runtime helpers;
-package installation is not required. Generic agents can use `AGENTS.md`; host-specific setup and
-example requests for all eight workflows are in the root `guide.md`.
-
-## Events and approval
-
-The host emits events with
-`python3 .superagent/runtime/cli.py emit <event> --workflow-id <id> ...`. The JSONL stream is
-append-only. A gated workflow emits `human_approval_required`, then blocks using
-`python3 .superagent/runtime/cli.py await-approval --workflow-id <id> --approval <name>`. Denial
-returns status 2; timeout or a missing request is an error. The host must not perform the gated
-action without a grant. The dashboard records the human decision but does not perform that action.
-
-## Removed components
-
-The file-by-file disposition for the former application tree is in `file-inventory.md`. The former
-agent runner, process manager, workbench, and application API are absent. Browser-side JavaScript
-remains in the local dashboard because it renders the interface.
+Agent instruction-following and host capabilities vary. Approval is cooperative, not a sandbox;
+there is no universal compliance guarantee. Report 100% success only when every result is
+verifiable.

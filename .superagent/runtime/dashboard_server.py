@@ -4,17 +4,21 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 import socket
 import threading
 import time
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 try:
     from .events import append_event, read_events
+    from . import plans
 except ImportError:
     from events import append_event, read_events
+    import plans
 
 
 _DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "dashboard"
@@ -32,8 +36,8 @@ _SECURITY_HEADERS = {
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
 }
-_LOOPBACK_HOST = re.compile(r"^(localhost|127\.0\.0\.1)(:\d{1,5})?$")
-_MAX_BODY_BYTES = 4096
+_CODESPACES_HOST = re.compile(r"^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.app\.github\.dev$")
+_MAX_BODY_BYTES = 256 * 1024
 
 
 class DashboardStartupError(RuntimeError):
@@ -76,40 +80,141 @@ def _handler_for(root: Path, config: dict):
         def log_message(self, _format, *_args):
             return
 
-        def _send(self, status: int, body: bytes, content_type: str):
+        def _send(self, status: int, body: bytes, content_type: str, headers=None):
             self.send_response(status)
             for name, value in _SECURITY_HEADERS.items():
                 self.send_header(name, value)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
+            for name, value in (headers or {}).items():
+                self.send_header(name, value)
             if self.close_connection:
                 self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(body)
 
-        def _send_json(self, status: int, value):
-            self._send(status, _json_bytes(value), "application/json; charset=utf-8")
+        def _send_json(self, status: int, value, headers=None):
+            self._send(status, _json_bytes(value), "application/json; charset=utf-8", headers)
+
+        def _origin(self):
+            if len(self.headers.get_all("Host", [])) != 1:
+                return None
+            host = self.headers["Host"]
+            port = self.server.server_address[1]
+            local_hosts = (f"127.0.0.1:{port}", f"localhost:{port}")
+            if port == 80:
+                local_hosts += ("127.0.0.1", "localhost")
+            if host in local_hosts:
+                return f"http://{host}"
+            if self.server.codespaces_host and host == self.server.codespaces_host:
+                return f"https://{host}"
+            return None
+
+        def _authenticated(self, origin):
+            try:
+                cookie = SimpleCookie()
+                cookie.load(self.headers.get("Cookie", ""))
+                session = cookie["superagent_session"].value
+            except (KeyError, ValueError):
+                return False
+            with self.server.sessions_lock:
+                return self.server.sessions.get(session) == origin
+
+        def _body(self):
+            if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length", [])) != 1:
+                self.close_connection = True
+                raise ValueError("A single Content-Length is required.")
+            if self.headers.get("Content-Type", "").lower().split(";", 1)[0].strip() != "application/json":
+                raise ValueError("Content-Type must be application/json.")
+            try:
+                length = int(self.headers["Content-Length"])
+                if length < 0 or length > _MAX_BODY_BYTES:
+                    self.close_connection = True
+                    raise ValueError("Request body exceeds size limit.")
+                raw = self.rfile.read(length)
+                if len(raw) != length:
+                    raise ValueError("Incomplete request body.")
+                body = json.loads(raw.decode("utf-8"))
+                if not isinstance(body, dict):
+                    raise ValueError("Request body must be an object.")
+                return body
+            except (UnicodeDecodeError, json.JSONDecodeError) as error:
+                raise ValueError("Request body must be valid JSON.") from error
 
         def _route(self):
-            if not _LOOPBACK_HOST.fullmatch(self.headers.get("Host", "")):
-                self._send_json(403, {"error": "Dashboard accepts loopback Host headers only."})
+            origin = self._origin()
+            if origin is None:
+                self.close_connection = True
+                self._send_json(403, {"error": "Unrecognized dashboard host."})
+                return
+            origins = self.headers.get_all("Origin", [])
+            if len(origins) > 1 or (origins and origins[0] != origin):
+                self.close_connection = True
+                self._send_json(403, {"error": "Cross-origin requests are not accepted."})
                 return
             try:
                 url = urlsplit(self.path)
             except ValueError:
                 self._send_json(400, {"error": "Invalid request URL."})
                 return
-            if self.command == "POST" and url.path == "/api/approvals":
-                self._approval()
+            if self.command == "POST":
+                if origins != [origin] or self.headers.get("X-Superagent-CSRF") != "1":
+                    self.close_connection = True
+                    self._send_json(403, {"error": "Same-origin CSRF protection required."})
+                    return
+                if url.path != "/api/login" and not self._authenticated(origin):
+                    self.close_connection = True
+                    self._send_json(401, {"error": "Authentication required."})
+                    return
+                try:
+                    body = self._body()
+                    if url.path == "/api/login":
+                        token = body.get("token")
+                        if not isinstance(token, str) or not secrets.compare_digest(token, self.server.auth_token):
+                            self._send_json(401, {"error": "Invalid token."})
+                            return
+                        session = secrets.token_urlsafe(32)
+                        with self.server.sessions_lock:
+                            self.server.sessions[session] = origin
+                        cookie = f"superagent_session={session}; Path=/; HttpOnly; SameSite=Strict"
+                        if origin.startswith("https://"):
+                            cookie += "; Secure"
+                        self._send_json(200, {"status": "ok"}, {"Set-Cookie": cookie})
+                    elif url.path == "/api/approvals":
+                        self._approval(body)
+                    elif url.path == "/api/plans/save":
+                        record = plans.update_plan(root, body.get("workflow_id"), body.get("revision"), body.get("plan"))
+                        self._send_json(200, {"plan": record})
+                    elif url.path == "/api/plans/decision":
+                        record = plans.decide_plan(root, body.get("workflow_id"), body.get("revision"), body.get("decision"))
+                        self._send_json(200, {"plan": record})
+                    else:
+                        self._send_json(404, {"error": "Not found."})
+                except plans.PlanConflict as error:
+                    self._send_json(409, {"error": str(error)})
+                except (ValueError, TypeError) as error:
+                    self.close_connection = True
+                    self._send_json(400, {"error": str(error)})
+                except OSError:
+                    self._send_json(500, {"error": "Dashboard state unavailable."})
                 return
             if self.command != "GET":
                 self._send_json(405, {"error": "Only GET is supported."})
+                return
+            if url.path.startswith("/api/") and not self._authenticated(origin):
+                self._send_json(401, {"error": "Authentication required."})
+                return
+            if url.path == "/api/plans":
+                try:
+                    self._send_json(200, {"plans": plans.list_plans(root)})
+                except (OSError, ValueError, RuntimeError):
+                    self._send_json(500, {"error": "Dashboard state unavailable."})
                 return
             if url.path == "/api/events":
                 try:
                     limit = _limit_from_request(url.query, event_history)
                     self._send_json(200, {"events": read_events(root, limit=limit)})
-                except Exception as error:
+                except (OSError, ValueError, KeyError, TypeError) as error:
                     self._send_json(500, {"error": str(error)})
                 return
             if url.path == "/api/health":
@@ -128,38 +233,7 @@ def _handler_for(root: Path, config: dict):
             except OSError as error:
                 self._send_json(500, {"error": f"Could not read dashboard asset: {error}"})
 
-        def _approval(self):
-            origin = self.headers.get("Origin")
-            host = self.headers.get("Host", "")
-            if origin and origin != f"http://{host}":
-                self._send_json(403, {"error": "Cross-origin requests are not accepted."})
-                return
-            content_type = self.headers.get("Content-Type", "").lower()
-            if not content_type.startswith("application/json"):
-                self._send_json(415, {"error": "Content-Type must be application/json."})
-                return
-            if self.headers.get("Transfer-Encoding"):
-                self.close_connection = True
-                self._send_json(400, {"error": "Request body must be valid JSON."})
-                return
-            try:
-                length = int(self.headers.get("Content-Length", "0"))
-                if length < 0:
-                    raise ValueError
-                if length > _MAX_BODY_BYTES:
-                    self.close_connection = True
-                    raise ValueError("Request body exceeds 4 KB.")
-                raw = self.rfile.read(length)
-                if len(raw) != length:
-                    raise ValueError("Request body must be valid JSON.")
-                body = json.loads(raw.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError):
-                self._send_json(400, {"error": "Request body must be valid JSON."})
-                return
-            except ValueError as error:
-                message = str(error) or "Request body must be valid JSON."
-                self._send_json(400, {"error": message})
-                return
+        def _approval(self, body):
             try:
                 decision = body.get("decision") if isinstance(body, dict) else None
                 if decision not in ("granted", "denied"):
@@ -171,8 +245,10 @@ def _handler_for(root: Path, config: dict):
                     "message": f"{'Approved' if decision == 'granted' else 'Denied'}: {approval}",
                 })
                 self._send_json(201, {"event": event})
-            except Exception as error:
+            except (ValueError, TypeError) as error:
                 self._send_json(400, {"error": str(error)})
+            except (OSError, KeyError) as error:
+                self._send_json(500, {"error": f"Could not record approval: {error}"})
 
         def _stream(self):
             self.send_response(200)
@@ -205,7 +281,7 @@ def _handler_for(root: Path, config: dict):
                     write_event("update", {"events": fresh})
             except (BrokenPipeError, ConnectionResetError, OSError):
                 return
-            except Exception as error:
+            except (ValueError, KeyError, TypeError) as error:
                 try:
                     write_event("stream-error", {"message": str(error)})
                 except OSError:
@@ -237,7 +313,14 @@ def create_dashboard_server(root, config=None, port=None):
             "Dashboard is disabled. Set dashboard.enabled to true in "
             ".superagent/config/config.yaml."
         )
+    try:
+        plans.ensure_plan_storage(root)
+    except (OSError, ValueError, RuntimeError) as error:
+        raise DashboardStartupError(f"Secure plan storage unavailable: {error}") from error
     configured_port = (config.get("dashboard") or {}).get("port", 0)
+    codespaces_host = (config.get("dashboard") or {}).get("codespaces_host")
+    if codespaces_host is not None and (not isinstance(codespaces_host, str) or not _CODESPACES_HOST.fullmatch(codespaces_host)):
+        raise DashboardStartupError("codespaces_host must be an exact lowercase app.github.dev hostname.")
     bind_port = configured_port if port is None else port
     if not isinstance(bind_port, int) or isinstance(bind_port, bool) or not 0 <= bind_port <= 65535:
         raise DashboardStartupError("Dashboard port must be 0-65535.")
@@ -249,6 +332,10 @@ def create_dashboard_server(root, config=None, port=None):
 
         def __init__(self):
             self.dashboard_stopping = threading.Event()
+            self.codespaces_host = codespaces_host
+            self.auth_token = secrets.token_urlsafe(32)
+            self.sessions = {}
+            self.sessions_lock = threading.Lock()
             super().__init__(("127.0.0.1", bind_port), _handler_for(root, config))
 
         def shutdown(self):
@@ -257,7 +344,7 @@ def create_dashboard_server(root, config=None, port=None):
 
     try:
         return LoopbackServer()
-    except OSError as error:
+    except (OSError, ValueError, RuntimeError) as error:
         raise DashboardStartupError(f"Could not start dashboard server: {error}") from error
 
 

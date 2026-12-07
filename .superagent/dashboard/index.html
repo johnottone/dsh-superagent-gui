@@ -17,6 +17,43 @@
       <div class="connection"><span id="connection-dot" class="dot"></span><span id="connection-label" aria-live="polite">Connecting to event stream</span></div>
     </header>
     <main>
+      <section id="login-panel" class="panel" aria-labelledby="login-title">
+        <h2 id="login-title">Dashboard sign in</h2>
+        <p>Enter the token shown when the dashboard was started.</p>
+        <form id="login-form">
+          <label for="login-token">Dashboard token</label>
+          <input id="login-token" type="password" autocomplete="off" required>
+          <button type="submit">Sign in</button>
+        </form>
+      </section>
+      <div id="dashboard-content" hidden>
+      <section class="panel" aria-labelledby="plans-title">
+        <div class="section-heading"><div><p class="eyebrow">REVIEW</p><h2 id="plans-title">Workflow plans</h2></div></div>
+        <label for="plan-select">Workflow</label>
+        <select id="plan-select"></select>
+        <p id="plan-status" aria-live="polite">No plans available.</p>
+        <fieldset id="plan-fields" disabled>
+          <label for="plan-strategy">Strategy</label>
+          <textarea id="plan-strategy" rows="4"></textarea>
+          <h3>Tasks</h3>
+          <div id="plan-tasks" class="stack"></div>
+          <button id="plan-add-task" type="button">Add task</button>
+          <h3>Files and purposes</h3>
+          <div id="plan-files" class="stack"></div>
+          <button id="plan-add-file" type="button">Add file</button>
+          <label for="plan-results">Expected results (one per line)</label>
+          <textarea id="plan-results" rows="4"></textarea>
+          <label for="plan-checks">Checks (one per line)</label>
+          <textarea id="plan-checks" rows="4"></textarea>
+        </fieldset>
+        <div class="approval-actions">
+          <button id="plan-save" type="button">Save new revision</button>
+          <button id="plan-approve" type="button" class="approve">Approve revision</button>
+          <button id="plan-reject" type="button" class="deny">Reject revision</button>
+        </div>
+        <h3>Plan history</h3>
+        <div id="plan-history" class="stack"></div>
+      </section>
       <section class="summary-grid" aria-label="Workflow summary">
         <article class="summary-card"><span>Active workflows</span><strong id="active-count">0</strong></article>
         <article class="summary-card"><span>Tasks complete</span><strong id="tasks-complete">0</strong></article>
@@ -28,6 +65,12 @@
         <div class="section-heading"><div><p class="eyebrow">NOW</p><h2 id="active-title">Active workflows</h2></div></div>
         <div id="active-workflows" class="workflow-grid"></div>
         <p id="active-empty" class="empty">No workflows are currently active. Start one from your coding agent.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="finished-title">
+        <div class="section-heading"><div><p class="eyebrow">RESULTS</p><h2 id="finished-title">Finished workflows</h2></div></div>
+        <div id="finished-workflows" class="workflow-grid"></div>
+        <p id="finished-empty" class="empty">No workflows have finished.</p>
       </section>
 
       <div class="two-column">
@@ -54,7 +97,8 @@
         <ol id="timeline" class="timeline"></ol>
         <p id="timeline-empty" class="empty">Events emitted by workflow agents appear here.</p>
       </section>
-      <p class="footnote">Workflow execution remains in your coding agent. Approval decisions are written to the event stream; a waiting workflow resumes only after it observes approval. Event data stays in this repository and is ignored by Git.</p>
+      <p class="footnote">Workflow execution remains in your coding agent. Plan decisions are recorded with their revision; a waiting workflow resumes only after observing approval. Runtime data stays in this folder and is ignored by Git.</p>
+      </div>
     </main>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </body>

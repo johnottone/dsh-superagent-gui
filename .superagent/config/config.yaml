@@ -58,14 +58,6 @@
     "max_record_bytes": 16384,
     "max_history": 10000
   },
-  "integrations": {
-    "claude": "CLAUDE.md",
-    "copilot": ".github/copilot-instructions.md",
-    "cursor": [".cursor/rules/superagent.mdc"],
-    "cline": [".clinerules"],
-    "roo": [".roorules", ".roo/rules.md"],
-    "generic": "AGENTS.md"
-  },
   "git": {
     "commit": false,
     "push": false,
